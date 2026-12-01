@@ -26,8 +26,32 @@ async function waitForApp() {
   return false;
 }
 
-// Navega y comprueba que la dirección ha cambiado a la esperada.
+// Poco después de cargar, YTM recupera la última canción, en pausa. Si mientras tanto se
+// reproduce otra, mezcla las dos colas. Solo se espera al abrir: 2 segundos, porque puede
+// no haber ninguna, o hasta 5 si es una sola canción y faltan las de la reproducción
+// automática. Con una lista no las pide.
+async function waitForRestored() {
+  const [{ loadEventEnd }] = performance.getEntriesByType('navigation');
+  for (;;) {
+    const age = performance.now() - loadEventEnd;
+    const queue = document.querySelector('ytmusic-player-queue')?.queue?.store?.store?.getState().queue;
+    if (queue?.automixItems?.length || age > (queue?.items.length === 1 ? 5000 : 2000)) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+// Navega y comprueba que la dirección ha cambiado a la esperada. Con el reproductor
+// minimizado (al abrir, con la última canción), la música cambia pero la dirección no:
+// entonces se comprueba que la cola es otra y que el reproductor tiene lo que se ha pedido.
 async function navigateInPage(endpoint, pathname, params) {
+  const getItems = () =>
+    document.querySelector('ytmusic-player-queue')?.queue?.store?.store?.getState().queue.items;
+  const before = getItems();
+  const isPlaying = () => {
+    if (pathname !== '/watch' || getItems() === before) return false;
+    const { video_id: video, list } = document.querySelector('#movie_player')?.getVideoData?.() ?? {};
+    return params.v ? video === params.v : Boolean(list) && list === params.list;
+  };
   document.querySelector('ytmusic-app').dispatchEvent(new CustomEvent('yt-navigate', {
     bubbles: true, composed: true, detail: { endpoint }
   }));
@@ -35,6 +59,7 @@ async function navigateInPage(endpoint, pathname, params) {
     const url = new URL(location.href);
     if (url.pathname === pathname &&
       Object.entries(params).every(([key, value]) => url.searchParams.get(key) === value)) return true;
+    if (isPlaying()) return true;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return false;
@@ -94,6 +119,7 @@ async function playRandom(contents) {
   if (!await run(contents, waitForApp)) throw new Error('YouTube Music no ha terminado de cargar');
   const pick = await run(contents, pickRandomInPage);
   if (!pick) throw new Error('No hay nada que reproducir');
+  await run(contents, waitForRestored).catch(() => {});
   const { videoId, playlistId } = pick;
   if (videoId) {
     await navigate(contents, { watchEndpoint: { videoId, playlistId } }, '/watch',
@@ -131,7 +157,9 @@ async function queueInPage(first, rest) {
   for (let i = 0; i < 100; i++) {
     const store = document.querySelector('ytmusic-player-queue')?.queue?.store?.store;
     const queue = store?.getState().queue;
-    const current = new URL(location.href).searchParams.get('v') === first;
+    // Con el reproductor minimizado, la dirección no cambia (ver navigateInPage).
+    const current = new URL(location.href).searchParams.get('v') === first ||
+      document.querySelector('#movie_player')?.getVideoData?.().video_id === first;
     if (current && queue?.items.length === 1) {
       if (!items.length) return 'ok';
       store.dispatch({
@@ -171,6 +199,9 @@ async function settleInPage(limit) {
 let settled = Promise.resolve();
 async function playSongs(contents, [first, ...rest]) {
   await settled;
+  if (await run(contents, waitForApp).catch(() => false)) {
+    await run(contents, waitForRestored).catch(() => {});
+  }
   let result;
   for (let i = 0; i < 2 && (!i || result === 'empty'); i++) {
     await navigate(contents, { watchEndpoint: { videoId: first } }, '/watch', { v: first });

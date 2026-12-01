@@ -24,6 +24,10 @@ const MAX_SCALE = 2;
 const MIN_SCALE = 0.75;
 const SLOW_FRAME = 26; // ms de media: se baja la resolución
 const SAMPLES = 40;
+const MAX_ZOOM = 5;
+const ZOOM_STEP = 1.5; // con los botones
+const ZOOM_SPEED = 12;
+const REFIT = 150;    // ms sin cambiar el zoom: se ajustan los nombres
 const HINT = 'Clic: reproducir en aleatorio · Clic derecho: ver la lista';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,10 +36,11 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const approach = (from, to, speed, dt) => to + (from - to) * Math.exp(-speed * dt);
 
 // Escribe el nombre y el número si caben en la pantalla octogonal. Si no, solo uno.
-function fitLabel(label, r) {
+// r ya incluye el zoom: al acercarse, caben nombres que antes no.
+function fitLabel(label, r, zoom) {
   const [title, count] = label.children;
   label.style.width = `${r * 1.34}px`;
-  const largest = Math.min(MAX_LABEL, Math.max(MIN_LABEL, Math.floor(r * 0.22)));
+  const largest = Math.floor(Math.min(MAX_LABEL * zoom, Math.max(MIN_LABEL, r * 0.22)));
   for (const [showTitle, showCount] of [[true, true], [true, false], [false, true]]) {
     label.hidden = false;
     title.hidden = !showTitle;
@@ -55,9 +60,20 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
   let canvas = el('canvas');
   const layer = el('div.nodes');
   const tip = el('div.tip', { hidden: true }, el('strong'), el('span'), el('small'), el('em'));
-  const root = el('div.bubbles', {}, canvas, layer, tip);
+  const zoomOut = el('button', { textContent: '−', title: 'Alejar', onclick: () => zoomBy(1 / ZOOM_STEP) });
+  const zoomReset = el('button', { title: 'Ver todo', onclick: () => setView(1, 0, 0) });
+  const zoomIn = el('button', { textContent: '+', title: 'Acercar', onclick: () => zoomBy(ZOOM_STEP) });
+  const zoomBar = el('div.zoom', {}, zoomOut, zoomReset, zoomIn);
+  const root = el('div.bubbles', {}, canvas, layer, tip, zoomBar);
   const known = new Map(); // id de la lista -> nodo
   const pointer = { x: 0, y: 0, on: 0, inside: false };
+  // Las burbujas se mueven siempre sin zoom. En pantalla: posición * k + (x, y).
+  const view = { k: 1, x: 0, y: 0 };
+  const target = { k: 1, x: 0, y: 0 }; // adonde va la vista
+  let fitted = 1;     // zoom con el que se han ajustado los nombres
+  let refit = null;
+  let pan = null;     // se está moviendo la vista
+  let sharp = 0;      // resolución de antes de acercarse, si ha bajado
   let orbs = null;
   let nodes = [];
   let links = [];
@@ -110,8 +126,79 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
     const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
     samples = [];
     if (average < SLOW_FRAME || scale <= MIN_SCALE) return;
+    if (view.k > 1) sharp ||= scale; // de cerca cuesta más: se recupera al alejarse
     scale = Math.max(MIN_SCALE, scale * 0.8);
     resizeCanvas();
+  }
+
+  /* ---------- Zoom ---------- */
+
+  const toScreen = ({ x, y }) => [x * view.k + view.x, y * view.k + view.y];
+  const toMap = (x, y) => [(x - view.x) / view.k, (y - view.y) / view.k];
+
+  // El mapa ocupa siempre todo el espacio: no se puede sacar de la vista.
+  function setView(k, x, y) {
+    target.k = Math.min(MAX_ZOOM, Math.max(1, k));
+    if (target.k < 1.01) target.k = 1;
+    target.x = Math.min(0, Math.max(width * (1 - target.k), x));
+    target.y = Math.min(0, Math.max(height * (1 - target.k), y));
+    zoomReset.textContent = `${Math.round(target.k * 100)} %`;
+    zoomOut.disabled = zoomReset.disabled = target.k === 1;
+    zoomIn.disabled = target.k === MAX_ZOOM;
+    root.classList.toggle('zoomed', target.k > 1);
+    clearTimeout(refit);
+    if (target.k !== fitted) refit = setTimeout(fitLabels, REFIT);
+    wake();
+  }
+
+  // Lo que hay en ese punto de la pantalla no se mueve.
+  function zoomBy(factor, x = width / 2, y = height / 2) {
+    const k = Math.min(MAX_ZOOM, Math.max(1, target.k * factor));
+    const ratio = k / target.k;
+    setView(k, x - (x - target.x) * ratio, y - (y - target.y) * ratio);
+  }
+
+  // Con el teclado se puede llegar a una burbuja que no está a la vista.
+  function reveal({ home, size }) {
+    if (!home) return;
+    const { k } = target;
+    const x = home.x * k + target.x;
+    const y = home.y * k + target.y;
+    const r = size * k;
+    if (x >= r && x <= width - r && y >= r && y <= height - r) return;
+    setView(k, width / 2 - home.x * k, height / 2 - home.y * k);
+  }
+
+  // Los tres valores van al mismo ritmo: así el punto señalado no se desplaza.
+  function moveView(dt) {
+    for (const key of ['k', 'x', 'y']) {
+      view[key] = still.matches ? target[key] : approach(view[key], target[key], ZOOM_SPEED, dt);
+    }
+    const left = Math.abs(view.k - target.k) * Math.max(width, height) +
+      Math.abs(view.x - target.x) + Math.abs(view.y - target.y);
+    if (left < 0.2) Object.assign(view, target);
+    if (view.k === 1 && sharp) {
+      scale = sharp;
+      sharp = 0;
+      samples = [];
+      resizeCanvas();
+    }
+  }
+
+  // El tamaño real de los botones cambia solo aquí; entretanto, se escalan.
+  function fitLabels() {
+    clearTimeout(refit);
+    fitted = target.k;
+    for (const node of nodes) {
+      if (!node.size) continue;
+      const r = node.size * fitted;
+      node.button.style.width = node.button.style.height = `${r * 2}px`;
+      const key = `${node.list.title} ${node.list.total} ${Math.round(r)} ${fitted}`;
+      if (key === node.fitted) continue;
+      node.fitted = key;
+      fitLabel(node.label, r, fitted);
+    }
+    wake();
   }
 
   /* ---------- Movimiento ---------- */
@@ -167,6 +254,7 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
       .filter(({ a, b }) => a === active || b === active).flatMap(({ a, b }) => [a, b])]);
     const ease = still.matches ? 1000 : 10;
     pointer.on = approach(pointer.on, pointer.inside && !still.matches ? 1 : 0, 5, dt);
+    const [mouseX, mouseY] = toMap(pointer.x, pointer.y);
     for (const node of nodes) {
       node.hot = approach(node.hot, node === active || isBusy(node) ? 1 : 0, ease, dt);
       node.dim = approach(node.dim, near && !near.has(node) ? 1 : 0, ease, dt);
@@ -175,8 +263,8 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
         continue;
       }
       // Miran hacia el ratón. Si no está, se balancean un poco.
-      const dx = pointer.x - node.x;
-      const dy = pointer.y - node.y;
+      const dx = mouseX - node.x;
+      const dy = mouseY - node.y;
       const distance = Math.hypot(dx, dy) + 160;
       const sway = now / 1000 + node.seed * 20;
       const lookX = pointer.on * (dx / distance) + (1 - pointer.on) * Math.sin(sway * 0.6) * 0.45;
@@ -194,9 +282,12 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
   }
 
   function placeButtons() {
-    for (const { button, label, x, y, r, size, look } of nodes) {
-      if (!size) continue;
-      button.style.transform = `translate(${x - size}px, ${y - size}px) scale(${r / size})`;
+    for (const node of nodes) {
+      const { button, label, r, look } = node;
+      if (!node.size) continue;
+      const [x, y] = toScreen(node);
+      const size = node.size * fitted;
+      button.style.transform = `translate(${x - size}px, ${y - size}px) scale(${(r * view.k) / size})`;
       // El texto está en la pantalla de la esfera, que se inclina con ella.
       const shift = (SCREEN * size) / Math.hypot(look[0], look[1], 1);
       label.style.transform = `translate(${look[0] * shift}px, ${-look[1] * shift}px)`;
@@ -206,11 +297,12 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
   // Encima de la burbuja, o debajo si no cabe, y sin salirse por los lados.
   function placeTip() {
     if (!active || tip.hidden) return;
-    const { x, y, r } = active;
+    const [x, y] = toScreen(active);
+    const r = active.r * view.k;
     const [tipWidth, tipHeight] = tipSize;
     const left = Math.max(0, Math.min(x - tipWidth / 2, width - tipWidth));
     const above = y - r - tipHeight - 12;
-    const top = above >= 0 ? above : y + r + 12;
+    const top = above >= 0 ? above : Math.max(0, Math.min(y + r + 12, height - tipHeight));
     tip.style.transform = `translate(${left}px, ${top}px)`;
   }
 
@@ -231,10 +323,11 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
       move(now, dt / 2); // dos pasos cortos: los choques salen mejor
       move(now, dt / 2);
     }
+    moveView(dt);
     animate(now, still.matches ? 1 : dt);
     placeButtons();
     placeTip();
-    orbs.draw({ nodes, links, pointer, time: still.matches ? 1 : (now / 1000) % 3600 });
+    orbs.draw({ nodes, links, pointer, view, time: still.matches ? 1 : (now / 1000) % 3600 });
   }
 
   // Sin animaciones solo se dibuja cuando cambia algo.
@@ -300,6 +393,15 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
     activate(node.button.matches(':hover') ? node : focused());
   }
   window.addEventListener('pointermove', (e) => {
+    if (pan) {
+      if (!(e.buttons & pan.buttons)) {
+        endPan();
+        return;
+      }
+      setView(target.k, pan.x + e.clientX, pan.y + e.clientY);
+      Object.assign(view, target); // sin retraso: sigue al ratón
+      return;
+    }
     if (!drag) return;
     if (!(e.buttons & 1)) { // se ha soltado fuera de la ventana
       drop();
@@ -310,10 +412,44 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
       drag.moved = drag.node.dragged = true;
       tip.hidden = true;
     }
-    drag.x = pointer.x + drag.offsetX;
-    drag.y = pointer.y + drag.offsetY;
+    const [x, y] = toMap(pointer.x, pointer.y);
+    drag.x = x + drag.offsetX;
+    drag.y = y + drag.offsetY;
   });
-  for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, drop);
+  for (const type of ['pointerup', 'pointercancel', 'blur']) {
+    window.addEventListener(type, drop);
+    window.addEventListener(type, endPan);
+  }
+
+  function endPan() {
+    pan = null;
+    root.classList.remove('panning');
+  }
+
+  // De cerca, la vista se mueve arrastrando el fondo, o cualquier parte con la rueda pulsada.
+  root.addEventListener('pointerdown', (e) => {
+    const background = e.button === 0 && !e.target.closest('button');
+    if (drag || target.k === 1 || !(background || e.button === 1)) return;
+    Object.assign(target, view); // si aún se estaba moviendo, se queda donde está
+    setView(target.k, target.x, target.y);
+    pan = { buttons: e.button === 1 ? 4 : 1, x: target.x - e.clientX, y: target.y - e.clientY };
+    root.classList.add('panning');
+  });
+  root.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault(); // sin el desplazamiento automático
+  });
+
+  // También llega aquí el gesto de pellizcar del panel táctil, con ctrlKey.
+  root.addEventListener('wheel', (e) => {
+    // Con todo a la vista, alejar no hace nada: la página se puede desplazar.
+    if (target.k === 1 && e.deltaY >= 0 && !e.ctrlKey) return;
+    e.preventDefault();
+    if (drag || pan) return;
+    locate(e);
+    const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1;
+    const delta = Math.max(-200, Math.min(200, e.deltaY * lines));
+    zoomBy(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.002)), pointer.x, pointer.y);
+  }, { passive: false });
   root.addEventListener('pointerleave', () => { pointer.inside = false; });
 
   function createNode({ id, kind }) {
@@ -327,15 +463,20 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
     };
     button.onpointerenter = () => { if (!drag) activate(node); };
     button.onpointerleave = () => { if (!drag) activate(focused()); };
-    button.onfocus = () => { if (button.matches(':focus-visible')) activate(node); };
+    button.onfocus = () => {
+      if (!button.matches(':focus-visible')) return;
+      reveal(node);
+      activate(node);
+    };
     button.onblur = () => { if (!drag && active === node && !button.matches(':hover')) activate(null); };
     button.onpointerdown = (e) => {
       node.dragged = false;
       if (e.button !== 0 || still.matches) return;
       locate(e);
+      const [x, y] = toMap(pointer.x, pointer.y);
       drag = {
         node, moved: false, x: node.x, y: node.y,
-        startX: pointer.x, startY: pointer.y, offsetX: node.x - pointer.x, offsetY: node.y - pointer.y
+        startX: pointer.x, startY: pointer.y, offsetX: node.x - x, offsetY: node.y - y
       };
     };
     // Al soltarla después de arrastrarla también hay un clic. Con el teclado, detail es 0.
@@ -371,14 +512,8 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
       }
       node.home = { x, y };
       node.size = r;
-      node.button.style.width = node.button.style.height = `${r * 2}px`;
-      const fitted = `${node.list.title} ${node.list.total} ${Math.round(r)}`;
-      if (fitted !== node.fitted) {
-        node.fitted = fitted;
-        fitLabel(node.label, r);
-      }
     });
-    wake();
+    fitLabels();
   }
 
   function update(lists) {
@@ -414,12 +549,17 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
     height = root.clientHeight;
     if (!width) {
       drag = active = null;
+      endPan();
       tip.hidden = true;
       pointer.inside = false;
       return;
     }
     prepare();
     resizeCanvas();
+    // Se conserva lo que se estaba viendo. Al volver a abrirlo, se ve todo.
+    if (oldWidth) setView(target.k, (target.x * width) / oldWidth, (target.y * height) / oldHeight);
+    else setView(1, 0, 0);
+    Object.assign(view, target);
     // Si solo cambia el tamaño (por ejemplo, al salir la barra de reproducción), cada
     // una sigue en su zona.
     for (const node of nodes) {

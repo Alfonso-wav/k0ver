@@ -26,7 +26,7 @@ main {
 }
 
 h1 { margin: 0; line-height: 0; }
-h1 svg { width: calc(var(--tile) * 1.26); fill: var(--m-yellow); }
+h1 svg { width: calc(var(--tile) * 0.5); fill: var(--m-yellow); }
 h1 .accent { fill: var(--m-violet); }
 
 /* ---------- Botones ---------- */

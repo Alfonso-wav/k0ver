@@ -47,7 +47,10 @@ discografía: álbumes, EP y sencillos.
   listas de las que sale. Son esferas en 3D, del estilo de los iconos. Pasa el ratón para ver los detalles,
   pulsa para reproducirla en aleatorio sin salir del mapa, usa el botón derecho (o la tecla de menú) para
   ver sus canciones o arrástrala para moverla: empuja a las demás y, al soltarla, vuelve a su sitio. Si pulsas varias seguidas, suena la última.
-  k0ver recuerda la vista. Si el ordenador va justo, baja la resolución, y sin tarjeta gráfica se ven planas.
+  Acércate con la rueda del ratón, pellizcando en el panel táctil o con los botones **−** y **+** (hasta el
+  500 %): las burbujas pequeñas muestran su nombre cuando cabe. Para moverte, arrastra el fondo, o cualquier
+  parte con la rueda pulsada. El botón del porcentaje vuelve a mostrarlo todo.
+  k0ver recuerda la vista elegida, pero no el zoom. Si el ordenador va justo, baja la resolución, y sin tarjeta gráfica se ven planas.
 - **Artistas** y **Álbumes**: explora, filtra y reproduce. Pasa el ratón por una tarjeta para reproducirla (▶)
   o quitarla (✕). Puedes **deshacer** el último cambio. Los discos quitados siguen, en gris, en la página
   de su artista, y se recuperan con **+**. Al quitar el último, se quita también el artista.
@@ -116,7 +119,7 @@ mueven mientras suena la música. Con el visualizador enfocado:
 `F` pantalla completa, `H` mostrar/ocultar ajustes, `N` aleatorio, `L` subtítulos, `T` traducción, `D` Sync y espectrograma, y `Esc` salir.
 
 Se abre siempre con la vista despejada: los ajustes, ocultos (clic en **Ajustes** o `H` para
-mostrarlos u ocultarlos), y la ventana Sync y espectrograma, minimizada en la barra de tareas.
+mostrarlos u ocultarlos), y la ventana Sync y espectrograma, cerrada hasta que la abras.
 
 En pantalla completa se ocultan los botones, los ajustes y los avisos, aunque muevas el ratón. Sal con
 `Esc` o `F`: todo vuelve a estar como antes. `N`, `L`, `T` y `D` siguen funcionando.
@@ -126,10 +129,10 @@ Los subtítulos se siguen viendo si están activados.
   cambio automático y ajustes de reacción, zoom, giro y deformación.
 - **12 shaders** ([Paper Shaders](https://github.com/paper-design/shaders), Apache-2.0): forma,
   colores, velocidad y 3 conexiones por shader para elegir qué sonido mueve qué parámetro.
-- **Ventana Sync y espectrograma**: se muestra y se cierra con el botón **Espectrograma** o con `D`. Es una
+- **Ventana Sync y espectrograma**: se muestra y se cierra con el botón **Espectrograma**, amarillo mientras está abierta, o con `D`. Es una
   ventana de Windows independiente: puedes moverla a otro monitor, cambiar su tamaño o minimizarla.
   Recuerda su posición y tamaño. Contiene Sync, los elementos musicales y el espectrograma; cerrarla
-  no desactiva Sync. Se cierra con el visualizador y vuelve a abrirse con él, minimizada.
+  no desactiva Sync. Se cierra con el visualizador y no se abre sola.
 - **Sync** (desactivado al principio): mueve los shaders y MilkDrop con un análisis más
   preciso. Normaliza cada zona del sonido por separado y detecta bombo, caja y charles, que también
   se pueden elegir en las conexiones de los shaders. Son aproximados: una caja también puede contar

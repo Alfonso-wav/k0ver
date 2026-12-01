@@ -244,6 +244,14 @@ main { container-type: size; }
   background: radial-gradient(ellipse closest-side, #24104a 0%, transparent 100%); /* como el inicio */
 }
 .bubbles canvas { position: absolute; width: 100%; height: 100%; }
+/* De cerca, las burbujas se salen: se recortan. Con clip no se puede desplazar por dentro. */
+.bubbles .nodes { position: absolute; inset: 0; overflow: clip; }
+.bubbles.zoomed { cursor: grab; }
+.bubbles.panning, .bubbles.panning .bubble { cursor: grabbing; }
+.zoom { position: absolute; right: 0; bottom: 8px; display: flex; gap: 2px; }
+.zoom button { min-width: 40px; padding: 8px 10px; background: var(--m-raised); }
+.zoom button:hover:enabled { background: var(--m-hover); }
+.zoom button:disabled { color: var(--m-dim); cursor: default; }
 /* Los botones solo llevan el texto: las esferas se dibujan debajo. */
 .bubble {
   position: absolute;

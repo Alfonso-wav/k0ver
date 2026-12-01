@@ -3,7 +3,8 @@
 // tiene perspectiva: así el tamaño en pantalla es siempre el de la burbuja.
 //
 // createOrbs(canvas) -> { resize(width, height, scale), draw(scene) }
-//   scene: { nodes, links, pointer, time }
+//   scene: { nodes, links, pointer, view, time }
+//   view: { k, x, y }. En pantalla, cada cosa está en su posición * k + (x, y).
 //   nodo: { x, y, r, kind, seed, look: [x, y], spin, hot, dim }. hot y dim van de 0 a 1.
 //   enlace: { a, b, hot, dim }, con sus dos nodos. Las medidas están en px CSS.
 const KINDS = ['style', 'mix', 'mood', 'decade'];
@@ -38,12 +39,13 @@ const FLOOR_FRAGMENT = `${COMMON}
 uniform vec2 u_size;
 uniform float u_scale, u_time;
 uniform vec3 u_pointer; // z: cuánto se nota
+uniform vec3 u_view; // xy: desplazamiento; z: zoom
 out vec4 outColor;
 void main() {
   vec2 p = gl_FragCoord.xy / u_scale;
   p.y = u_size.y - p.y;
   vec2 shift = (u_pointer.xy - u_size * .5) * -.02 * u_pointer.z; // está más lejos
-  vec3 h = hex((p + shift) / 30.);
+  vec3 h = hex(((p - u_view.xy) / u_view.z + shift) / 30.);
   float line = 1. - smoothstep(.015, .06, h.x);
   float near = exp(-dot(p - u_pointer.xy, p - u_pointer.xy) / 26000.) * u_pointer.z;
   // Una onda sale del centro cada pocos segundos.
@@ -60,7 +62,7 @@ void main() {
 
 const LINK_VERTEX = `${COMMON}
 layout(location = 0) in vec4 a_ends;
-layout(location = 1) in vec4 a_state; // hot, dim, inicio, final
+layout(location = 1) in vec4 a_state; // hot, dim, zoom
 uniform vec2 u_size;
 out vec2 v_at;
 out vec4 v_state;
@@ -69,9 +71,9 @@ void main() {
   vec2 span = a_ends.zw - a_ends.xy;
   float size = max(length(span), .001);
   vec2 dir = span / size;
-  v_at = vec2(corner.x * size, (corner.y * 2. - 1.) * 16.);
+  v_at = vec2(corner.x * size / a_state.z, (corner.y * 2. - 1.) * 16.); // sin zoom
   v_state = a_state;
-  vec2 p = a_ends.xy + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y;
+  vec2 p = a_ends.xy + (dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) * a_state.z;
   gl_Position = vec4((p / u_size * 2. - 1.) * vec2(1, -1), 0, 1);
 }`;
 
@@ -372,23 +374,26 @@ function createSolid(canvas, gl) {
       canvas.width = Math.max(1, Math.round(width * scale));
       canvas.height = Math.max(1, Math.round(height * scale));
     },
-    draw({ nodes, links, pointer, time }) {
+    draw({ nodes, links, pointer, view: { k, x: left, y: top }, time }) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      const { u_pointer: place } = use(floor, time);
+      const { u_pointer: place, u_view: view } = use(floor, time);
       gl.uniform3f(place, pointer.x, pointer.y, pointer.on);
+      gl.uniform3f(view, left, top, k);
       gl.bindVertexArray(empty);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       use(cable, time);
-      const cables = setLinks(links.flatMap(({ a, b, hot, dim }) => [a.x, a.y, b.x, b.y, hot, dim, 0, 0]));
+      const cables = setLinks(links.flatMap(({ a, b, hot, dim }) => [
+        a.x * k + left, a.y * k + top, b.x * k + left, b.y * k + top, hot, dim, k, 0
+      ]));
       if (cables) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cables);
 
       const { u_pass: pass } = use(orb, time);
       const orbs = setNodes(nodes.flatMap(({ x, y, r, kind, look, spin, seed, hot, dim }) =>
-        [x, y, r, Math.max(0, KINDS.indexOf(kind)), look[0], look[1], spin, seed, hot, dim, 0, 0]));
+        [x * k + left, y * k + top, r * k, Math.max(0, KINDS.indexOf(kind)), look[0], look[1], spin, seed, hot, dim, 0, 0]));
       if (!orbs) return;
       for (const step of [0, 1]) { // primero todas las sombras
         gl.uniform1f(pass, step);
@@ -408,9 +413,10 @@ function createFlat(canvas) {
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
     },
-    draw({ nodes, links }) {
-      g.setTransform(scale, 0, 0, scale, 0, 0);
+    draw({ nodes, links, view: { k, x: left, y: top } }) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
+      g.setTransform(scale * k, 0, 0, scale * k, scale * left, scale * top);
       g.lineWidth = 2;
       for (const { a, b, hot } of links) {
         g.strokeStyle = hot > 0.5 ? '#ffd60a' : '#6f51b0';

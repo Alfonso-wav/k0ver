@@ -188,7 +188,7 @@ function createVisualizer(win) {
       .catch(() => {});
   }
 
-  function trackAnalysis(child, owner, minimized) {
+  function trackAnalysis(child, owner) {
     analysis = child;
     child.setMenuBarVisibility(false); // oculta el menú, pero conserva sus atajos
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -221,14 +221,7 @@ function createVisualizer(win) {
         .catch(() => {});
     });
 
-    // Al abrir el visualizador queda en la barra de tareas, para no taparlo.
-    // Sin showInactive() antes, minimizarla le quitaría el foco a k0ver.
-    if (minimized) {
-      child.showInactive();
-      child.minimize();
-    } else {
-      child.show();
-    }
+    child.show();
   }
 
   // Se cierra con el visualizador. destroy() no emite "close": se guarda aquí
@@ -258,7 +251,6 @@ function createVisualizer(win) {
     });
     view.setBackgroundColor('#07050c');
     const wc = view.webContents;
-    let loaded = false;
     wc.setWindowOpenHandler(({ url, frameName }) => {
       if (url !== 'about:blank' || frameName !== ANALYSIS_WINDOW) return { action: 'deny' };
       return {
@@ -275,11 +267,10 @@ function createVisualizer(win) {
         }
       };
     });
-    wc.on('did-create-window', (child) => trackAnalysis(child, wc, !loaded));
+    wc.on('did-create-window', (child) => trackAnalysis(child, wc));
     wc.on('will-navigate', (e) => e.preventDefault());
     wc.on('before-input-event', exitOnEscape);
     wc.on('did-finish-load', () => {
-      loaded = true;
       syncFullScreen(win.isFullScreen());
       sendToView('visualizer:advancing', advancing);
       capture();

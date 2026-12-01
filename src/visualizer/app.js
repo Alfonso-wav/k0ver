@@ -57,8 +57,8 @@ function loadState() {
 
 const state = loadState();
 
-// No se guarda: el visualizador se abre siempre con los ajustes ocultos y la
-// ventana de Sync y espectrograma minimizada.
+// No se guarda: el visualizador se abre siempre con los ajustes ocultos y sin la
+// ventana de Sync y espectrograma.
 const ui = { panel: false, panelOpen: true, analysis: false };
 let saveTimer;
 
@@ -503,6 +503,7 @@ function setAnalysis(visible) {
     old?.close();
   }
   ui.analysis = visible;
+  $('btn-analysis').setAttribute('aria-pressed', String(visible));
   applyAnalysis();
 }
 
@@ -645,7 +646,7 @@ function frame(now) {
 }
 
 applyImage();
-setAnalysis(true); // main.js la abre minimizada
+applyAnalysis();
 applyTranslation();
 setSubtitles(state.subtitles.enabled);
 buildPanel();

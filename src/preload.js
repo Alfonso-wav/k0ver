@@ -3,7 +3,7 @@
 const { ipcRenderer } = require('electron');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-// Un calderón y el nombre. El mismo logotipo está en src/home/index.html.
+// Un calderón y el nombre. El mismo logotipo está en src/artists/index.html.
 const LOGO = [
   ['M0 40V20L20 0h28l20 20v20H58V25L44 13H24L10 25v15zM84 40V6l6-6h4v15.5h4L110 0h12l-15 20 15 20h-12L98 24.5h-4V40zM176 0h11l8 26 8-26h11l-12 40h-14z'],
   ['M222 0h30l-4 9h-26zM222 31h26l4 9h-30z'],
