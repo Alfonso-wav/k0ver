@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; font-src file:; img-src file: https://*.googleusercontent.com https://*.ggpht.com https://i.ytimg.com">
+  <meta name="referrer" content="no-referrer">
+  <title>Artistas · k0ver</title>
+  <link rel="stylesheet" href="../brand/brand.css">
+  <link rel="stylesheet" href="../brand/bar.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <button id="logo" title="Inicio de k0ver" aria-label="Inicio de k0ver">
+      <!-- Un calderón y el nombre. El mismo logotipo está en src/preload.js. -->
+      <svg viewBox="0 0 296 40" aria-hidden="true">
+        <path d="M0 40V20L20 0h28l20 20v20H58V25L44 13H24L10 25v15zM84 40V6l6-6h4v15.5h4L110 0h12l-15 20 15 20h-12L98 24.5h-4V40zM176 0h11l8 26 8-26h11l-12 40h-14z"/>
+        <path d="M222 0h30l-4 9h-26zM222 31h26l4 9h-30z"/>
+        <path class="accent" d="M30 22h8l5 5v8l-5 5h-8l-5-5v-8zM222 15.5h24l-4 9h-20z"/>
+        <path fill-rule="evenodd" d="M136 0h26l6 6v28l-6 6h-26l-6-6V6zM143 9v22l17-11zM260 40V0h30l6 6v14l-6 6h-3l9 14h-11l-9-14h-6v14zM270 9v8h16V9z"/>
+      </svg>
+    </button>
+    <!-- El mismo botón que crea src/preload.js en YouTube Music. -->
+    <div id="k0ver-bar">
+      <button id="k0ver-visualizer-button" title="Visualizador (Ctrl+Shift+M)" aria-label="Abrir o cerrar el visualizador"><i></i></button>
+    </div>
+    <nav id="tabs" hidden>
+      <button data-tab="lists">Listas</button>
+      <button data-tab="artists">Artistas</button>
+      <button data-tab="albums">Álbumes</button>
+    </nav>
+    <button id="add" class="primary" hidden>+ Añadir</button>
+  </header>
+  <div id="progress" hidden>
+    <span></span>
+    <small></small>
+    <button id="details" aria-controls="stats"></button>
+    <i></i>
+  </div>
+  <div id="stats" hidden>
+    <dl></dl>
+    <figure id="chart-done"><figcaption><span>Avance</span><b></b></figcaption></figure>
+    <figure id="chart-rate"><figcaption><span>Lanzamientos por minuto (sentimientos)</span><b></b></figcaption></figure>
+  </div>
+
+  <main>
+    <div id="top"></div>
+    <div id="content"></div>
+  </main>
+
+  <div id="chosen" hidden>
+    <p></p>
+    <button class="primary"></button>
+  </div>
+  <div id="toast" role="status" hidden><span></span><button>Deshacer</button></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

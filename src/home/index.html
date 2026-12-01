@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file:; font-src file:">
+  <title>k0ver</title>
+  <link rel="stylesheet" href="../brand/brand.css">
+  <link rel="stylesheet" href="../brand/bar.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="drag"></div>
+  <!-- El mismo botón que crea src/preload.js en YouTube Music. -->
+  <div id="k0ver-bar">
+    <button id="k0ver-visualizer-button" title="Visualizador (Ctrl+Shift+M)" aria-label="Abrir o cerrar el visualizador"><i></i></button>
+  </div>
+  <main>
+    <h1 aria-label="k0ver">
+      <!-- Un calderón y el nombre. El mismo logotipo está en src/preload.js. -->
+      <svg viewBox="0 0 296 40" aria-hidden="true">
+        <path d="M0 40V20L20 0h28l20 20v20H58V25L44 13H24L10 25v15zM84 40V6l6-6h4v15.5h4L110 0h12l-15 20 15 20h-12L98 24.5h-4V40zM176 0h11l8 26 8-26h11l-12 40h-14z"/>
+        <path d="M222 0h30l-4 9h-26zM222 31h26l4 9h-30z"/>
+        <path class="accent" d="M30 22h8l5 5v8l-5 5h-8l-5-5v-8zM222 15.5h24l-4 9h-20z"/>
+        <path fill-rule="evenodd" d="M136 0h26l6 6v28l-6 6h-26l-6-6V6zM143 9v22l17-11zM260 40V0h30l6 6v14l-6 6h-3l9 14h-11l-9-14h-6v14zM270 9v8h16V9z"/>
+      </svg>
+    </h1>
+
+    <nav>
+      <button class="tile" data-action="random"><i class="icon"></i><span>Aleatorio</span></button>
+      <button class="tile" data-action="artists"><i class="icon"></i><span>Artistas</span></button>
+      <button class="tile" data-action="search" aria-expanded="false" aria-controls="search"><i class="icon"></i><span>Buscar</span></button>
+    </nav>
+
+    <div id="foot">
+      <form id="search" inert>
+        <input id="query" type="text" maxlength="200" autocomplete="off" spellcheck="false"
+               placeholder="Canción, artista o álbum" aria-label="Buscar música">
+        <button>Buscar</button>
+      </form>
+      <p id="status" role="status"></p>
+    </div>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

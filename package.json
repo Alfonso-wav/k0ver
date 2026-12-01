@@ -1,0 +1,42 @@
+{
+  "name": "k0ver",
+  "productName": "k0ver",
+  "version": "1.0.0",
+  "description": "Cliente de escritorio de YouTube Music con visualizador",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "electron tools/icons/render.js",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.local.k0ver",
+    "productName": "k0ver",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "src/brand/icons/app.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  },
+  "dependencies": {
+    "@paper-design/shaders": "0.0.82",
+    "butterchurn": "2.6.7",
+    "butterchurn-presets": "2.4.7",
+    "lil-gui": "0.21.0"
+  }
+}

@@ -1,0 +1,69 @@
+/* Lo que src/preload.js añade a YouTube Music. Los !important hacen falta para
+   que no se impongan los estilos de la propia web. */
+
+/* ---------- Logotipo: lleva al inicio de k0ver ---------- */
+#k0ver-home-button {
+  display: inline-flex !important;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px !important;
+  border: 0 !important;
+  background: none !important;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+#k0ver-home-button svg { width: 163px; height: 22px; fill: var(--m-yellow); }
+#k0ver-home-button .accent { fill: var(--m-violet); }
+#k0ver-home-button:hover svg { fill: var(--m-yellow-hot); }
+#k0ver-home-button:hover .accent { fill: var(--m-violet-soft); }
+#k0ver-home-button ~ ytmusic-logo { display: none !important; }
+
+/* Debajo del landing o de la biblioteca, la barra de YTM seguiría arrastrando la ventana
+   y sus botones no recibirían los clics. */
+html.k0ver-covered ytmusic-nav-bar { -webkit-app-region: no-drag !important; }
+
+/* El botón del visualizador (bar.css) va junto al logotipo. YTM coloca el buscador a una
+   distancia fija y quedaría debajo: aquí ocupa el hueco que quede libre. */
+ytmusic-nav-bar .left-content {
+  flex: none !important;
+  width: auto !important;
+}
+ytmusic-nav-bar .center-content {
+  position: relative !important;
+  left: auto !important;
+  flex: 1 1 0 !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  transform: none !important;
+}
+/* Al buscar, YTM los saca de su sitio y se taparían entre ellos. */
+ytmusic-nav-bar .right-content {
+  position: relative !important;
+  inset: auto !important;
+  flex: none !important;
+}
+ytmusic-nav-bar .center-content ytmusic-search-box {
+  position: relative !important;
+  inset: auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+ytmusic-nav-bar ytmusic-search-box:is([has-query], [opened]) {
+  width: 100% !important;
+  max-width: 480px !important;
+}
+/* En ventanas estrechas, al escribir se ensancha por encima de los botones de la derecha. */
+@media (max-width: 1149px) {
+  ytmusic-nav-bar .center-content:has(ytmusic-search-box[opened]) {
+    z-index: 2;
+    justify-content: flex-start !important;
+  }
+  ytmusic-nav-bar ytmusic-search-box[opened] {
+    flex: none !important;
+    width: 340px !important;
+    max-width: none !important;
+  }
+}

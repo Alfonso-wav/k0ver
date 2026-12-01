@@ -1,0 +1,156 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  color: var(--m-text);
+  font: 500 16px var(--m-font);
+  user-select: none;
+}
+button, input { font: inherit; color: inherit; }
+
+/* Windows dibuja sus botones a la derecha de esta franja. */
+#drag { position: fixed; z-index: 1; inset: 0 150px auto 0; height: 40px; -webkit-app-region: drag; }
+#k0ver-bar { position: fixed; z-index: 2; top: 8px; left: 16px; }
+
+main {
+  --tile: clamp(170px, min(24vw, 40vh), 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 5vh, 56px);
+  height: 100%;
+  padding-top: 40px;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 62%, #24104a 0%, transparent 100%),
+    var(--m-black);
+}
+
+h1 { margin: 0; line-height: 0; }
+h1 svg { width: calc(var(--tile) * 1.26); fill: var(--m-yellow); }
+h1 .accent { fill: var(--m-violet); }
+
+/* ---------- Botones ---------- */
+nav { display: flex; gap: clamp(16px, 2.4vw, 32px); }
+/* Dos esquinas cortadas: la forma de k0ver. */
+.tile, .tile::before, #search:not([inert]) {
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+.tile {
+  --c: 22px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--tile);
+  padding: 2px;
+  border: 0;
+  background: var(--m-line);
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.2s, transform 0.15s;
+}
+.tile::before {
+  position: absolute;
+  inset: 2px;
+  background: linear-gradient(160deg, #1b122e, #0b0813 65%);
+  content: "";
+}
+.icon {
+  position: relative;
+  width: 104%;
+  margin: -2% -2% -6%;
+  aspect-ratio: 1;
+  background-size: 600% 500%;
+}
+[data-action="random"] .icon { background-image: url("../brand/icons/random.webp"); }
+[data-action="artists"] .icon { background-image: url("../brand/icons/artists.webp"); }
+[data-action="search"] .icon { background-image: url("../brand/icons/search.webp"); }
+.tile span {
+  position: relative;
+  align-self: stretch;
+  text-align: left;
+  padding: 10px 12px 13px;
+  font-size: clamp(15px, calc(var(--tile) * 0.075), 21px);
+  font-weight: 700;
+  transition: background 0.15s, color 0.15s;
+}
+.tile:is(:hover, :focus-visible, .busy, [aria-expanded="true"]) { background: var(--m-yellow); }
+.tile:is(:hover, :focus-visible, .busy, [aria-expanded="true"]) span {
+  background: var(--m-yellow);
+  color: var(--m-black);
+}
+.tile:active { transform: translateY(2px); }
+:focus-visible { outline: none; } /* el foco se ve en amarillo */
+main.busy .tile { cursor: default; }
+main.busy .tile:not(.busy) { opacity: 0.35; pointer-events: none; }
+
+/* ---------- Buscador ---------- */
+#foot { position: relative; width: min(calc(var(--tile) * 2.4), 84vw); height: 56px; }
+#search {
+  --c: 14px;
+  display: flex;
+  height: 100%;
+  padding: 2px;
+  background: var(--m-violet);
+  clip-path: polygon(50% 0, 50% 0, 50% 100%, 50% 100%, 50% 100%, 50% 0);
+  transition: clip-path 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.15s;
+}
+#search:focus-within { background: var(--m-yellow); }
+#search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 22px;
+  border: 0;
+  outline: 0;
+  background: var(--m-panel);
+  clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%, 0 13px);
+  font-size: 18px;
+  user-select: text;
+}
+#search input::placeholder { color: var(--m-dim); opacity: 1; }
+#search input::selection { background: var(--m-violet); }
+#search button {
+  padding: 0 26px;
+  border: 0;
+  background: var(--m-yellow);
+  color: var(--m-black);
+  font-weight: 700;
+  cursor: pointer;
+}
+#search button:is(:hover, :focus-visible) { background: var(--m-yellow-hot); }
+#search button:focus-visible { text-decoration: underline; }
+#status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--m-violet-soft);
+  pointer-events: none;
+}
+#search:not([inert]) + #status { inset: calc(100% + 4px) 0 auto; }
+
+/* ---------- Entrada y salida: la imagen se corta en franjas ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  h1 svg { animation: slice 0.5s step-end both; }
+  main.leaving { animation: leave 0.26s step-end both; }
+}
+main.leaving { pointer-events: none; }
+@keyframes slice {
+  0% { clip-path: inset(0 0 78% 0); transform: translateX(-14px); }
+  20% { clip-path: inset(40% 0 20% 0); transform: translateX(10px); }
+  40% { clip-path: inset(0 0 45% 0); transform: translateX(-5px); }
+  60% { clip-path: inset(22% 0 0 0); transform: translateX(4px); }
+  80%, 100% { clip-path: none; transform: none; }
+}
+@keyframes leave {
+  0% { clip-path: polygon(0 0, 100% 0, 100% 30%, 0 30%, 0 42%, 100% 42%, 100% 100%, 0 100%); }
+  30% {
+    clip-path: polygon(0 8%, 100% 8%, 100% 24%, 0 24%, 0 55%, 100% 55%, 100% 88%, 0 88%);
+    transform: translateX(-18px);
+  }
+  60% {
+    clip-path: polygon(0 14%, 100% 14%, 100% 18%, 0 18%, 0 64%, 100% 64%, 100% 72%, 0 72%);
+    transform: translateX(24px);
+  }
+  90%, 100% { clip-path: inset(50% 0); }
+}

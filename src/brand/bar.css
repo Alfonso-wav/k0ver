@@ -1,0 +1,52 @@
+/* Botón del visualizador, arriba a la izquierda. Lo usan YouTube Music, con el botón
+   de src/preload.js, y el landing. Los !important hacen falta para que no se impongan los estilos de YouTube Music. */
+#k0ver-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+#k0ver-bar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border: 0 !important;
+  cursor: pointer;
+}
+#k0ver-bar button:focus-visible { outline: 2px solid var(--m-yellow); outline-offset: -2px; }
+
+#k0ver-bar #k0ver-visualizer-button {
+  --c: 10px;
+  position: relative;
+  width: 60px;
+  height: 48px;
+  background: var(--m-yellow);
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+#k0ver-visualizer-button::before {
+  --c: 9px;
+  position: absolute;
+  inset: 2px;
+  background: linear-gradient(150deg, #43168a, #160a2e 75%);
+  clip-path: inherit;
+  content: "";
+}
+#k0ver-visualizer-button:is(:hover, :focus-visible)::before { background: linear-gradient(150deg, #7a2be0, #32136a); }
+#k0ver-bar #k0ver-visualizer-button i {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  background: url("icons/visualizer.webp") 0 0 / 600% 500%;
+}
+/* Las barras se mueven mientras suena la música (6 x 5 fotogramas). */
+@media (prefers-reduced-motion: no-preference) {
+  html.k0ver-playing #k0ver-visualizer-button i {
+    animation: k0ver-x 0.3s steps(6) infinite, k0ver-y 1.5s steps(5) infinite;
+  }
+}
+@keyframes k0ver-x { to { background-position-x: 120%; } }
+@keyframes k0ver-y { to { background-position-y: 125%; } }

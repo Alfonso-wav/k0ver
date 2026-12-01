@@ -1,0 +1,25 @@
+/* Identidad de k0ver: negro, amarillo y morado. La usan todas las ventanas. */
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 500;
+  src: url("fonts/chakra-petch-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 700;
+  src: url("fonts/chakra-petch-latin-700-normal.woff2") format("woff2");
+}
+:root {
+  --m-black: #07050c;
+  --m-panel: #0e0a18;
+  --m-raised: #191228;
+  --m-hover: #2a1c47;
+  --m-line: #34245a;
+  --m-text: #f4f0ff;
+  --m-dim: #a99fc4;
+  --m-yellow: #ffd60a;
+  --m-yellow-hot: #ffe75c;
+  --m-violet: #8f3dff;
+  --m-violet-soft: #b98aff;
+  --m-font: "Chakra Petch", "Segoe UI", sans-serif;
+}

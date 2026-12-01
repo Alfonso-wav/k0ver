@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <!-- 'unsafe-eval': Butterchurn compila así las ecuaciones de sus presets (todos locales). -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src file: 'unsafe-eval'; style-src file: 'unsafe-inline'; img-src data: blob:; font-src data: file:">
+  <title>Visualizador de k0ver</title>
+  <link rel="stylesheet" href="../brand/brand.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <div id="paper"></div>
+    <canvas id="milkdrop" hidden></canvas>
+  </div>
+
+  <div id="subtitles" hidden>
+    <p class="now"></p>
+    <p class="next"></p>
+    <p class="note"></p>
+  </div>
+
+  <div id="toolbar">
+    <button id="btn-close" title="Cerrar (Esc)">Cerrar</button>
+    <button id="btn-full" title="Pantalla completa (F)">Pantalla completa</button>
+    <button id="btn-panel" title="Mostrar u ocultar los ajustes (H)">Ajustes</button>
+    <button id="btn-analysis" title="Mostrar o cerrar Sync y espectrograma (D)">Espectrograma</button>
+    <button id="btn-subtitles" aria-pressed="false" title="Subtítulos (L). Busca la letra en LRCLIB con el título, el artista, el álbum y la duración">Subtítulos</button>
+    <button id="btn-translate" aria-pressed="false" title="Traducción (T). Activa también los subtítulos y envía la letra a Google Traductor">Traducción</button>
+    <button id="btn-random" title="Aleatorio (N)">Sorpréndeme</button>
+  </div>
+
+  <!-- Contenido de la ventana de Sync y espectrograma (app.js la abre). -->
+  <template id="analysis">
+    <header id="analysis-bar">Sync y espectrograma</header>
+    <div id="analysis-controls"></div>
+    <canvas id="spectrogram" role="img" aria-label="Espectrograma, golpes y notas detectados"></canvas>
+  </template>
+
+  <div id="status" role="status" hidden>
+    <span id="status-text"></span>
+    <button id="btn-retry">Reintentar</button>
+  </div>
+
+  <div id="panel" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
