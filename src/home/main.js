@@ -127,6 +127,13 @@ function createHome(win, visualizer, { musicUrl, onReady }) {
     'home:page': (e, name) => {
       if (fromView(e) && Object.hasOwn(PAGES, name)) showPage(name);
     },
+    // Se ha pulsado la lista que suena, en la barra de reproducción.
+    'home:source': (e) => {
+      if (!fromHost(e) || !artists.wantSource()) return;
+      if (!isAlive()) open('artists');
+      else if (page !== 'artists') showPage('artists');
+      else send('artists:wanted');
+    },
     'home:play-pause': (e) => { if (fromView(e)) ytm.togglePlay(host); },
     'home:visualizer': (e) => { if (fromView(e)) visualizer.toggle(); },
     // La página de YTM pregunta al cargar si el landing está abierto.
@@ -134,7 +141,7 @@ function createHome(win, visualizer, { musicUrl, onReady }) {
   };
   for (const [channel, handler] of Object.entries(handlers)) ipcMain.on(channel, handler);
 
-  createArtists(win, { musicUrl, fromView, send });
+  const artists = createArtists(win, { musicUrl, fromView, send });
 
   ipcMain.handle('home:go', async (e, action, query) => {
     if (!fromView(e) || host.isDestroyed() || !Object.hasOwn(ACTIONS, action)) return false;

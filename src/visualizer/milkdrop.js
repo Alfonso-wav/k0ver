@@ -38,11 +38,16 @@ export class MilkdropRenderer {
     this.viz = null;
     this.loading = null;
     this.offsets = {};
+    this.speed = 1; // la cambia render()
+    this.clock = 0; // el tiempo de los presets: pasa más o menos deprisa
+    let pace = 1;
     const value = (key) => settings[key] + (this.offsets[key] ?? 0) * MILKDROP_EVOLVE[key];
 
     // Se ejecutan antes y después de las ecuaciones de cada preset. MilkDrop
     // reinicia sus variables en cada frame, así que los cambios no se acumulan.
     window.k0verBefore = (a) => {
+      pace = a.time > 0 ? this.clock / a.time : 1;
+      a.time = this.clock;
       if (audio.milkdrop) Object.assign(a, audio.milkdrop); // Sync activado
       const reaction = Math.max(0, value('reaction'));
       for (const key of ['bass', 'mid', 'treb', 'bass_att', 'mid_att', 'treb_att']) {
@@ -50,9 +55,14 @@ export class MilkdropRenderer {
       }
     };
     window.k0verAfter = (a) => {
-      a.zoom *= value('zoom');
-      a.rot += value('rotation');
-      a.warp *= Math.max(0, value('warp'));
+      // Son movimientos por frame: con la velocidad, cada frame avanza más o menos.
+      const { speed } = this;
+      a.zoom = Math.max(0.01, a.zoom * value('zoom')) ** speed;
+      a.rot = (a.rot + value('rotation')) * speed;
+      a.warp *= Math.max(0, value('warp')) * speed;
+      a.dx *= speed;
+      a.dy *= speed;
+      a.warpanimspeed *= pace; // así usa también este tiempo
       a.wave_a *= Math.max(0, value('wave'));
     };
   }
@@ -108,7 +118,9 @@ export class MilkdropRenderer {
     return others[Math.floor(Math.random() * others.length)];
   }
 
-  render() {
+  render(dt, speed) {
+    this.speed = speed;
+    this.clock += dt * speed;
     this.viz.render();
   }
 }

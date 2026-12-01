@@ -3,6 +3,7 @@
 const { cleanTitle } = require('../visualizer/lyrics');
 const { titleKey } = require('./musicbrainz');
 const moods = require('./moods');
+const { artistStyles } = require('./genres');
 
 const MIN_SONGS = 10;
 const MAX_SONGS = 50;
@@ -73,6 +74,7 @@ function shuffle(items, random) {
 function readSongs(artists) {
   const songs = new Map();
   for (const artist of artists) {
+    const usual = artistStyles(artist);
     for (const album of artist.albums) {
       if (album.off || !album.tracks || !isListed(album)) continue;
       const info = album.info ?? {};
@@ -82,6 +84,7 @@ function readSongs(artists) {
       const older = (album.title.match(/\b(?:19|20)\d\d\b/g) ?? []).some((title) => title < year);
       const dated = older || info.types?.includes('Compilation') ? null : year;
       const genres = [...new Set((info.genres?.length ? info.genres : artist.genres ?? []).map(genreName))];
+      const raw = { album: info.genres ?? [], artist: usual }; // ver genres.js
       const tags = moods.readTags(info.tags ?? []);
       const styles = moods.readStyles(info.genres?.length ? info.genres : artist.genres ?? []);
       const shared = moods.average(Object.values(album.lyrics ?? {}).filter(Boolean));
@@ -101,6 +104,7 @@ function readSongs(artists) {
           year: dated,
           decade: dated && Math.floor(dated / 10) * 10,
           genres: genres.slice(0, SONG_GENRES),
+          styles: raw,
           moods: moods.combine({ lyrics: album.lyrics?.[track.id], tags, album: shared, styles })
         });
       }
@@ -135,9 +139,31 @@ function arrange(songs, random) {
   return result.slice(0, MAX_SONGS);
 }
 
-// day: cambia la selección y el orden de las canciones cada día.
-function buildPlaylists(artists, day = new Date().toDateString()) {
-  const songs = readSongs(artists);
+// El modo aleatorio: cada vez elige un artista, todos con las mismas opciones, y después
+// una canción suya. Así no salen más los que tienen más discos. Elige entre todas las
+// canciones, sin repetirlas, y evita, si se puede, dos seguidas del mismo artista.
+// previous: el artista con el que empezó la última vez.
+function mixSongs(songs, previous = null, random = Math.random) {
+  const groups = new Map();
+  for (const song of songs) {
+    if (!groups.has(song.artistId)) groups.set(song.artistId, []);
+    groups.get(song.artistId).push(song);
+  }
+  const any = (list) => Math.floor(random() * list.length);
+  const result = [];
+  let last = previous;
+  while (result.length < MAX_SONGS && groups.size) {
+    const others = [...groups.keys()].filter((id) => id !== last);
+    last = others.length ? others[any(others)] : last;
+    const group = groups.get(last);
+    result.push(...group.splice(any(group), 1));
+    if (!group.length) groups.delete(last);
+  }
+  return result;
+}
+
+// Las listas, con todas sus canciones.
+function collectLists(songs) {
   const found = new Map();
   const add = (kind, id, title, song) => {
     if (!found.has(id)) found.set(id, { id, kind, title, songs: [] });
@@ -192,18 +218,27 @@ function buildPlaylists(artists, day = new Date().toDateString()) {
     }
   }
 
-  return accepted.map((list) => {
-    const chosen = arrange(list.songs, createRandom(`${list.id} ${day}`));
-    return {
-      id: `${list.kind}:${list.id}`,
-      kind: list.kind,
-      title: list.title,
-      total: list.songs.length, // todas las de la biblioteca, no solo las elegidas
-      artists: [...new Set(chosen.map((song) => song.artist))],
-      songs: chosen.map(({ id, title, seconds, artist, artistId, album, image, year }) =>
-        ({ id, title, seconds, artist, artistId, album, image, year }))
-    };
-  });
+  return accepted.map((list) => ({ ...list, id: `${list.kind}:${list.id}` }));
 }
 
-module.exports = { buildPlaylists, readSongs, moodsOf, genreName, isListed, isListedSong };
+// Elige las canciones de una lista para mostrarla. day: la selección y el orden cambian
+// cada día.
+function showList({ id, kind, title, songs }, day = new Date().toDateString()) {
+  const chosen = arrange(songs, createRandom(`${id} ${day}`));
+  return {
+    id,
+    kind,
+    title,
+    total: songs.length, // todas las de la biblioteca, no solo las elegidas
+    artists: [...new Set(chosen.map((song) => song.artist))],
+    songs: chosen.map((song) => ({
+      id: song.id, title: song.title, seconds: song.seconds, artist: song.artist,
+      artistId: song.artistId, album: song.album, image: song.image, year: song.year
+    }))
+  };
+}
+
+module.exports = {
+  collectLists, showList, mixSongs, readSongs,
+  moodsOf, genreName, isListed, isListedSong
+};

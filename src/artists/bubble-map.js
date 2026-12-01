@@ -55,7 +55,7 @@ function fitLabel(label, r, zoom) {
 
 // el y plural: las utilidades de app.js. onPlay(lista): se ha pulsado una burbuja;
 // espera a que suene y devuelve si ha ido bien. onOpen(lista): con el botón derecho.
-// -> { root, update(listas) }. Se usa siempre el mismo: conserva las posiciones.
+// -> { root, update(listas, id de la que suena) }. Se usa siempre el mismo: conserva las posiciones.
 export function createBubbleMap({ el, plural, onPlay, onOpen }) {
   let canvas = el('canvas');
   const layer = el('div.nodes');
@@ -82,6 +82,7 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
   let active = null;
   let loading = null; // la lista que se está preparando
   let next = null;    // la última que se ha pulsado mientras tanto: suena después
+  let playing = '';   // id de la lista que suena
   let started = null; // la que acaba de empezar a sonar, hasta que se deja de señalar
   let drag = null;
   let tipSize = [0, 0];
@@ -352,7 +353,8 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
       count.textContent = plural(total, 'canción', 'canciones') +
         (songs.length < total ? ` · la lista de hoy tiene ${songs.length}` : '');
       about.textContent = artists.slice(0, 4).join(', ');
-      hint.textContent = isBusy(node) ? 'Preparando…' : node === started ? '▶ Suena en aleatorio' : HINT;
+      hint.textContent = isBusy(node) ? 'Preparando…'
+        : node === started || node.list.id === playing ? '▶ Suena ahora' : HINT;
       tipSize = [tip.offsetWidth, tip.offsetHeight];
     }
     wake();
@@ -516,7 +518,14 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
     fitLabels();
   }
 
-  function update(lists) {
+  // current: id de la lista que suena. Se destaca con un anillo.
+  function setPlaying(current) {
+    playing = current;
+    for (const { button, list } of nodes) button.classList.toggle('playing', list.id === playing);
+    activate(active);
+  }
+
+  function update(lists, current) {
     nodes = lists.map((list) => {
       if (!known.has(list.id)) known.set(list.id, createNode(list));
       const node = known.get(list.id);
@@ -528,9 +537,9 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
       if (!node.button.isConnected && node.button.parentNode !== layer) layer.append(node.button);
       return node;
     });
-    const current = new Set(nodes);
+    const shown = new Set(nodes);
     for (const [id, node] of known) {
-      if (current.has(node)) continue;
+      if (shown.has(node)) continue;
       node.button.remove();
       known.delete(id);
       if (drag?.node === node) drag = null;
@@ -539,7 +548,8 @@ export function createBubbleMap({ el, plural, onPlay, onOpen }) {
     links = findLinks(lists).map(([i, j]) =>
       old.find(({ a, b }) => a === nodes[i] && b === nodes[j]) ?? { a: nodes[i], b: nodes[j], hot: 0, dim: 0 });
     arrange();
-    activate(current.has(active) ? active : null);
+    active = shown.has(active) ? active : null;
+    setPlaying(current);
   }
 
   // También avisa al mostrarlo y al quitarlo. Al volver, aparecen otra vez.

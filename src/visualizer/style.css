@@ -10,18 +10,27 @@ html, body {
 #stage, #paper, #milkdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
 [hidden] { display: none !important; }
 
-#toolbar {
+/* Los botones, los deslizadores y las paletas. Se desvanecen juntos. */
+#hud {
   position: absolute;
   top: 12px;
   left: 12px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
   max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  pointer-events: none; /* los huecos no tapan el efecto */
   transition: opacity 0.25s;
 }
+#hud > * { flex: none; pointer-events: auto; }
+#toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Con los ajustes a la vista, los botones pasan a otra fila para no quedar debajo. */
-body:has(#panel:not([hidden])) #toolbar { max-width: calc(100% - 366px); }
+body:has(#panel:not([hidden])) #hud { max-width: calc(100% - 366px); }
+@media (max-width: 700px) {
+  body:has(#panel:not([hidden])) #hud { max-width: calc(100% - 24px); }
+}
 #toolbar button, #status button {
   --c: 8px;
   padding: 9px 16px;
@@ -37,17 +46,100 @@ body:has(#panel:not([hidden])) #toolbar { max-width: calc(100% - 366px); }
 /* El borde exterior quedaría recortado con las esquinas. */
 button:focus-visible { outline: 2px solid var(--m-yellow); outline-offset: -3px; }
 body.idle { cursor: none; }
-body.idle #toolbar { opacity: 0; pointer-events: none; }
+body.idle #hud { opacity: 0; }
+body.idle #hud > * { pointer-events: none; }
 #toolbar button[aria-pressed="true"],
 #toolbar #btn-random { background: var(--m-yellow); color: var(--m-black); }
 #toolbar #btn-random:hover { background: var(--m-yellow-hot); }
 #toolbar button[aria-pressed="true"]:focus-visible,
 #btn-random:focus-visible { outline-color: var(--m-black); }
 
+#btn-palettes { display: flex; align-items: center; gap: 9px; }
+#btn-palettes i:empty:not([style]) { display: none; }
+#btn-palettes i { width: 34px; height: 12px; }
+#toolbar #btn-palettes[aria-expanded="true"] { background: #51308f; }
+
+#sliders { display: flex; flex-wrap: wrap; gap: 8px; }
+#sliders label {
+  --c: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: rgba(25, 18, 40, 0.92);
+  cursor: pointer;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+#sliders output { min-width: 3.6em; color: var(--m-yellow); font-weight: 700; text-align: right; }
+/* Una barra de segmentos que se llena: --fill, de 0 a 1. */
+#sliders input {
+  width: 150px;
+  height: 20px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+#sliders input:focus-visible { outline: 2px solid var(--m-yellow); outline-offset: 1px; }
+#sliders input::-webkit-slider-runnable-track {
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6px, #191228 6px 8px),
+    linear-gradient(90deg, var(--m-violet), var(--m-yellow) calc(var(--fill, 0) * 100%),
+      var(--m-line) calc(var(--fill, 0) * 100%));
+}
+#sliders input::-webkit-slider-thumb {
+  width: 8px;
+  height: 20px;
+  margin-top: -5px;
+  background: var(--m-text);
+  box-shadow: 0 0 8px var(--m-yellow);
+  appearance: none;
+}
+#sliders input::-moz-range-track {
+  height: 10px;
+  background: linear-gradient(90deg, var(--m-violet), var(--m-yellow) calc(var(--fill, 0) * 100%),
+    var(--m-line) calc(var(--fill, 0) * 100%));
+}
+#sliders input::-moz-range-thumb { width: 8px; height: 20px; border: 0; border-radius: 0; background: var(--m-text); }
+
+#hud #palettes {
+  --c: 12px;
+  flex: 0 1 auto;
+  width: min(760px, 100%);
+  min-height: 0;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  background: rgba(14, 10, 24, 0.94);
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  scrollbar-color: var(--m-line) transparent;
+  scrollbar-width: thin;
+}
+#palettes h2 { margin: 14px 0 7px; color: var(--m-yellow); font-size: 13px; }
+#palettes div { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 7px; }
+#palettes button {
+  display: grid;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  border: 0;
+  background: var(--m-raised);
+  color: var(--m-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+#palettes button i { height: 26px; }
+#palettes button:hover { background: #51308f; }
+#palettes button[aria-pressed="true"] { background: var(--m-yellow); color: var(--m-black); }
+#palettes button[aria-pressed="true"]:focus-visible { outline-color: var(--m-black); }
+
 /* Fuera de #stage para que los filtros de imagen no cambien su color. */
 #subtitles {
   position: absolute;
-  inset: 64px 0 7vh;
+  inset: 112px 0 7vh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,7 +169,7 @@ body.fullscreen #subtitles .note { display: none; }
 
 /* En pantalla completa solo se ve el efecto y, si están activados, los subtítulos. Se sale
    con Esc o F. */
-body.fullscreen :is(#toolbar, #panel, #status) { display: none; }
+body.fullscreen :is(#hud, #panel, #status) { display: none; }
 
 /* Ventana de Sync y espectrograma. Windows dibuja sus botones sobre la barra. */
 .analysis-window { display: flex; flex-direction: column; background: var(--m-panel); }

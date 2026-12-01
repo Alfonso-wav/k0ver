@@ -6,6 +6,9 @@ const MAX_DIFFERENCE = 3; // segundos: otra versión tendría los tiempos desfas
 const CACHE_SIZE = 50;
 const MAX_LINES = 1000;
 const MAX_TEXT = 300;
+const SAME_TIMING = 0.3;  // segundos: dos letras con esta diferencia van igual
+const MIN_COMMON = 4;     // frases en común para poder compararlas
+const MAX_COMPARED = 30;
 
 // "[01:02.50]Texto" -> { time: 62.5, text: 'Texto' }. Una línea puede tener
 // varios tiempos. Si no tiene texto, marca una pausa.
@@ -52,6 +55,45 @@ function matches(item, track) {
   return Boolean(found && wanted) && (hasWords(found, wanted) || hasWords(wanted, found));
 }
 
+// Cada frase con su tiempo. Las repetidas se numeran: "vuelve 1", "vuelve 2"...
+function timings(lines) {
+  const counts = new Map();
+  const found = new Map();
+  for (const { time, text } of lines) {
+    const key = normalize(text);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    found.set(`${key} ${counts.get(key)}`, time);
+  }
+  return found;
+}
+
+function sameTiming(a, b) {
+  const gaps = [];
+  for (const [key, time] of a) if (b.has(key)) gaps.push(Math.abs(time - b.get(key)));
+  if (gaps.length < MIN_COMMON) return false;
+  return gaps.sort((x, y) => x - y)[gaps.length >> 1] <= SAME_TIMING;
+}
+
+// LRCLIB suele tener varias letras de la misma canción, y algunas van uno o dos segundos
+// desfasadas. Se elige la que coincide con más, y cuentan más las que duran casi lo
+// mismo. Si empatan, la de duración más parecida y, después, la primera.
+function chooseLyrics(items, duration) {
+  const options = [...new Map(items.map((item) => [item.id ?? item, item])).values()]
+    .map((item) => ({ lines: parseLrc(item.syncedLyrics), distance: Math.abs(item.duration - duration) }))
+    .filter(({ lines }) => lines.some((line) => line.text))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, MAX_COMPARED)
+    .map((option) => ({ ...option, times: timings(option.lines), weight: 1 / (1 + option.distance) }));
+  let best = null;
+  for (const option of options) {
+    option.score = options.reduce((sum, other) =>
+      sum + (other === option || sameTiming(option.times, other.times) ? other.weight : 0), 0);
+    if (!best || option.score > best.score + 1e-9) best = option;
+  }
+  return best?.lines ?? null;
+}
+
 class LyricsFinder {
   constructor(fetch) {
     this.fetch = fetch;
@@ -76,30 +118,27 @@ class LyricsFinder {
       ...(track.album && { album_name: track.album }),
       duration: Math.round(track.duration)
     });
-    let best = this.use(exact && matches(exact, track) ? exact : null);
-    if (best) return best;
+    const found = exact && matches(exact, track) ? [exact] : [];
 
     // Con varios artistas, se prueba también solo con el primero. Nunca como
     // primera opción: hay grupos con "&" o comas en el nombre.
     const title = cleanTitle(track.title);
-    const first = track.artist.split(/\s*(?:,|&|\by\b|\band\b|\bfeat\b|\bft\b)\s*/i)[0];
+    const first = track.artist.split(/s*(?:,|&|y|and|feat|ft)s*/i)[0];
     for (const artist of new Set([track.artist, first].filter(Boolean))) {
-      const items = await this.request('search', { track_name: title, artist_name: artist });
-      if (!Array.isArray(items)) continue;
-      const distance = (item) => Math.abs(item.duration - track.duration);
-      const sorted = items.filter((item) => matches(item, track))
-        .sort((a, b) => distance(a) - distance(b));
-      for (const item of sorted) {
-        best = this.use(item);
-        if (best) return best;
+      let items;
+      try {
+        items = await this.request('search', { track_name: title, artist_name: artist });
+      } catch (err) {
+        if (!found.length) throw err;
+        break; // ya hay una: es mejor que nada
       }
+      if (Array.isArray(items)) found.push(...items.filter((item) => matches(item, track)));
+      const lines = chooseLyrics(found, track.duration);
+      if (lines) return { status: 'found', lines };
     }
+    const lines = chooseLyrics(found, track.duration);
+    if (lines) return { status: 'found', lines };
     return { status: exact?.instrumental === true ? 'instrumental' : 'none', lines: [] };
-  }
-
-  use(item) {
-    const lines = item ? parseLrc(item.syncedLyrics) : [];
-    return lines.some((line) => line.text) ? { status: 'found', lines } : null;
   }
 
   async request(path, params) {
@@ -114,4 +153,4 @@ class LyricsFinder {
   }
 }
 
-module.exports = { LyricsFinder, parseLrc, cleanTitle, normalize, matches };
+module.exports = { LyricsFinder, parseLrc, chooseLyrics, cleanTitle, normalize, matches };

@@ -21,6 +21,17 @@
     <p class="note"></p>
   </div>
 
+  <!-- Pasa los colores de MilkDrop a los de la paleta (ver palettes.js). -->
+  <svg width="0" height="0" aria-hidden="true">
+    <filter id="palette-filter" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+      <feColorMatrix type="matrix" values=".4 .5 .25 0 0  .4 .5 .25 0 0  .4 .5 .25 0 0  0 0 0 1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/>
+      </feComponentTransfer>
+    </filter>
+  </svg>
+
+  <div id="hud">
   <div id="toolbar">
     <button id="btn-close" title="Cerrar (Esc)">Cerrar</button>
     <button id="btn-full" title="Pantalla completa (F)">Pantalla completa</button>
@@ -28,7 +39,18 @@
     <button id="btn-analysis" aria-pressed="false" title="Mostrar o cerrar Sync y espectrograma (D)">Espectrograma</button>
     <button id="btn-subtitles" aria-pressed="false" title="Subtítulos (L). Busca la letra en LRCLIB con el título, el artista, el álbum y la duración">Subtítulos</button>
     <button id="btn-translate" aria-pressed="false" title="Traducción (T). Activa también los subtítulos y envía la letra a Google Traductor">Traducción</button>
+    <button id="btn-palettes" aria-expanded="false" aria-controls="palettes" title="Elegir una paleta de colores. Con C, la siguiente"><i></i><span>Paletas</span></button>
     <button id="btn-random" title="Aleatorio (N)">Sorpréndeme</button>
+  </div>
+  <div id="sliders">
+    <label title="Velocidad de la animación. Doble clic: normal">
+      <span>Velocidad</span><input id="speed" type="range" min="0" max="3" step="0.05"><output for="speed"></output>
+    </label>
+    <label title="Cuánto reacciona a la música. Doble clic: normal">
+      <span>Sensibilidad</span><input id="sensitivity" type="range" min="0" max="3" step="0.05"><output for="sensitivity"></output>
+    </label>
+  </div>
+  <div id="palettes" hidden></div>
   </div>
 
   <!-- Contenido de la ventana de Sync y espectrograma (app.js la abre). -->

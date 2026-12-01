@@ -51,6 +51,21 @@ discografía: álbumes, EP y sencillos.
   500 %): las burbujas pequeñas muestran su nombre cuando cabe. Para moverte, arrastra el fondo, o cualquier
   parte con la rueda pulsada. El botón del porcentaje vuelve a mostrarlo todo.
   k0ver recuerda la vista elegida, pero no el zoom. Si el ordenador va justo, baja la resolución, y sin tarjeta gráfica se ven planas.
+- **Géneros**: tus estilos como una cascada de neón (un diagrama de Sankey que cae). Arriba, tres esferas, **Pop**
+  (toda la música popular), **Jazz** y **Clásica**, con un área según cuánta música tienes, salvo un tamaño mínimo. Al pulsar una,
+  cae en sus estilos, y cada estilo, en los suyos: Pop → Rock → Metal → Nu metal. El jazz y la clásica van por época.
+  El ancho de cada caudal es su número de canciones, y cada nivel tiene su escala. Un estilo sin más ramas se
+  reproduce al pulsarlo; los demás, con su **▶**. El botón derecho muestra las canciones.
+  Cada canción está en un solo sitio: cuentan los estilos de su disco y, si no concretan, los habituales de
+  su artista. Si tampoco, queda en **Sin concretar**. Las canciones sin ningún estilo conocido no salen, y la página
+  dice cuántas son. El árbol está en `src/artists/genres.js`: es una lista con sangrías, fácil de cambiar.
+- **Aleatorio** (burbujas, géneros y el botón de cada lista): para cada canción elige primero un artista, todos
+  con las mismas opciones, y después una canción suya. Así, tener más discos no hace que un artista salga más.
+  Elige entre todas las canciones, no solo entre las 50 del día. No repite canciones y, si puede, tampoco pone dos
+  seguidas del mismo artista ni empieza con el mismo que la última vez. **▶ Reproducir** sigue el orden de la lista.
+- **Qué lista suena**: se ve en la barra de reproducción, debajo de la canción, también con el visualizador
+  abierto (menos en pantalla completa). Púlsala para abrirla. En la biblioteca, además, queda marcada. También
+  sale con discos y artistas, y se quita cuando suena otra cosa.
 - **Artistas** y **Álbumes**: explora, filtra y reproduce. Pasa el ratón por una tarjeta para reproducirla (▶)
   o quitarla (✕). Puedes **deshacer** el último cambio. Los discos quitados siguen, en gris, en la página
   de su artista, y se recuperan con **+**. Al quitar el último, se quita también el artista.
@@ -116,19 +131,27 @@ datos de tu cuenta. Las letras no se guardan, solo el resultado. La biblioteca e
 
 Ábrelo con `Ctrl+Shift+M` o con su icono, arriba a la izquierda. Sus barras se
 mueven mientras suena la música. Con el visualizador enfocado:
-`F` pantalla completa, `H` mostrar/ocultar ajustes, `N` aleatorio, `L` subtítulos, `T` traducción, `D` Sync y espectrograma, y `Esc` salir.
+`F` pantalla completa, `H` mostrar/ocultar ajustes, `N` aleatorio, `C` siguiente paleta, `L` subtítulos, `T` traducción, `D` Sync y espectrograma, y `Esc` salir.
 
 Se abre siempre con la vista despejada: los ajustes, ocultos (clic en **Ajustes** o `H` para
 mostrarlos u ocultarlos), y la ventana Sync y espectrograma, cerrada hasta que la abras.
 
 En pantalla completa se ocultan los botones, los ajustes y los avisos, aunque muevas el ratón. Sal con
-`Esc` o `F`: todo vuelve a estar como antes. `N`, `L`, `T` y `D` siguen funcionando.
+`Esc` o `F`: todo vuelve a estar como antes. `N`, `C`, `L`, `T` y `D` siguen funcionando.
 Los subtítulos se siguen viendo si están activados.
 
 - **MilkDrop** ([Butterchurn](https://github.com/jberg/butterchurn), MIT): 395 presets con buscador,
   cambio automático y ajustes de reacción, zoom, giro y deformación.
 - **12 shaders** ([Paper Shaders](https://github.com/paper-design/shaders), Apache-2.0): forma,
   colores, velocidad y 3 conexiones por shader para elegir qué sonido mueve qué parámetro.
+- **Paletas**: 40 paletas en siete grupos (cyberpunk, gaming, fantasía, potentes, clásicas, modernas e innovadoras)
+  para todos los efectos. No cambian tus colores: con **Original** vuelven. Si cambias un color con una
+  paleta puesta, sus colores pasan a ser los de ese efecto. **Sorpréndeme** la mantiene, y la evolución
+  no le cambia el tono. MilkDrop no deja elegir colores: cada tono pasa al de la paleta con una luz
+  parecida. Están en `src/visualizer/palettes.js`.
+- **Velocidad** y **Sensibilidad**, debajo de los botones, se desvanecen con ellos. Doble clic: valor normal.
+  La velocidad vale para todos los efectos. En MilkDrop, los movimientos que algunos presets calculan para cada
+  punto no cambian, y la sensibilidad es su **Reacción al audio**.
 - **Ventana Sync y espectrograma**: se muestra y se cierra con el botón **Espectrograma**, amarillo mientras está abierta, o con `D`. Es una
   ventana de Windows independiente: puedes moverla a otro monitor, cambiar su tamaño o minimizarla.
   Recuerda su posición y tamaño. Contiene Sync, los elementos musicales y el espectrograma; cerrarla
@@ -156,8 +179,9 @@ Los subtítulos se siguen viendo si están activados.
   frase, al ritmo de la canción, y siguen las pausas y los saltos. En los ajustes puedes cambiar el
   tamaño, la posición y el retraso, y ver si hay letra. Las letras son de
   [LRCLIB](https://lrclib.net), un catálogo abierto: no todas las canciones tienen letra
-  sincronizada. Solo se usan versiones cuya duración difiera como máximo en 3 segundos, para que
-  no vayan desfasadas. Si aun así no coinciden, ajusta **Retraso**: un valor negativo las adelanta.
+  sincronizada. Solo se usan versiones cuya duración difiera como máximo en 3 segundos. Si hay varias,
+  se elige la que más coincide con las demás, porque algunas van desfasadas. La posición y la duración son
+  las del reproductor de YouTube Music, no las del vídeo, que puede contener varias canciones seguidas. Si aun así no coinciden, ajusta **Retraso**: un valor negativo las adelanta.
 - **Traducción de los subtítulos** (desactivada al principio; botón **Traducción** o `T`, que
   también activa los subtítulos; el idioma se elige en los ajustes de **Subtítulos**): aparece
   donde estaba la siguiente frase. **Intercambiar con el original** la pone en la línea principal.

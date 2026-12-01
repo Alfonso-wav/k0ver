@@ -67,3 +67,38 @@ ytmusic-nav-bar ytmusic-search-box:is([has-query], [opened]) {
     max-width: none !important;
   }
 }
+
+/* ---------- La lista que suena, debajo de la canción ---------- */
+ytmusic-player-bar .content-info-wrapper:has(#k0ver-source) { overflow: visible; }
+#k0ver-source {
+  display: flex !important;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  height: 18px;
+  margin: 1px 0 0 !important;
+  padding: 0 8px 0 6px !important;
+  border: 0 !important;
+  background: var(--m-yellow) !important;
+  color: var(--m-black) !important;
+  font: 700 11px/18px var(--m-font) !important;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  cursor: pointer;
+}
+#k0ver-source:hover { background: var(--m-yellow-hot) !important; }
+#k0ver-source:focus-visible { outline: 2px solid var(--m-black); outline-offset: -2px; }
+#k0ver-source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Tres barras, que se mueven solo mientras suena. */
+#k0ver-source i {
+  flex: none;
+  width: 11px;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 4px);
+  clip-path: polygon(0 60%, 27% 60%, 27% 0, 64% 0, 64% 35%, 100% 35%, 100% 100%, 0 100%);
+}
+html.k0ver-playing #k0ver-source i { animation: k0ver-source 0.8s infinite alternate steps(4); }
+@keyframes k0ver-source {
+  to { clip-path: polygon(0 10%, 27% 10%, 27% 55%, 64% 55%, 64% 0, 100% 0, 100% 100%, 0 100%); }
+}
+@media (prefers-reduced-motion: reduce) { html.k0ver-playing #k0ver-source i { animation: none; } }

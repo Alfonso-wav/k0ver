@@ -13,5 +13,9 @@ contextBridge.exposeInMainWorld('k0verHome', {
 // Para la biblioteca de artistas (src/artists).
 contextBridge.exposeInMainWorld('k0verArtists', {
   call: (name, ...args) => ipcRenderer.invoke('artists:call', name, ...args),
-  onChange: (callback) => ipcRenderer.on('artists:changed', () => callback())
+  onChange: (callback) => ipcRenderer.on('artists:changed', () => callback()),
+  // Qué suena: { id, title } o null.
+  onSource: (callback) => ipcRenderer.on('artists:source', (e, source) => callback(source)),
+  // Hay que enseñar lo que suena.
+  onWanted: (callback) => ipcRenderer.on('artists:wanted', () => callback())
 });

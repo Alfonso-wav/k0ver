@@ -1,4 +1,5 @@
 import { createBubbleMap } from './bubble-map.js';
+import { createCascade } from './cascade.js';
 import { onSpace } from '../space.js';
 
 const SEARCH_DELAY = 350;
@@ -11,7 +12,7 @@ const SECTIONS = [
   ['style', 'Por estilo'],
   ['decade', 'Por época']
 ];
-const TABS = ['lists', 'artists', 'albums'];
+const TABS = ['lists', 'genres', 'artists', 'albums'];
 
 const home = window.k0verHome;
 const $ = (id) => document.getElementById(id);
@@ -141,17 +142,35 @@ async function play(...args) {
   return ok;
 }
 
-const playSongs = (songs) => play('play', songs.map((song) => song.id));
+// from: { id, title } de la lista o el disco, para mostrar que es lo que suena.
+const playSongs = (songs, { id, title }) => play('play', songs.map((song) => song.id), { id, title });
+const shuffle = ({ id }) => play('shuffle', id);
+const albumSource = (artist, album) => ({ id: `album:${artist.id}:${album.id}`, title: album.title });
+const isPlaying = (id) => data.source?.id === id;
 
-function shuffled(items) {
-  return items.map((item) => [Math.random(), item]).sort(([a], [b]) => a - b).map(([, item]) => item);
+// Abre lo que suena: una lista, una rama de la cascada, un disco o un artista.
+async function showSource({ id }) {
+  const [kind, first, second] = id.split(':');
+  const list = data.playlists.find((item) => item.id === id);
+  if (list) open({ name: 'list', list });
+  else if (kind === 'genre') await openGenre({ id });
+  else if (kind === 'artist' && findArtist(first)) open({ name: 'artist', id: first });
+  else if (kind === 'album' && findArtist(first)?.albums.some((album) => album.id === second)) {
+    open({ name: 'album', artist: first, id: second });
+  } else toast('Esta lista ha cambiado y ya no está en tu biblioteca');
 }
+
+const openGenre = ({ id }) => run(async () => {
+  const list = await call('genre', id);
+  if (!list) throw new Error('Ya no existe');
+  open({ name: 'list', list });
+}, 'No se han podido abrir las canciones. Vuelve a probar.');
 
 async function playAlbum(artist, album) {
   let tracks = [];
   const ok = await run(async () => { tracks = await call('tracks', artist.id, album.id); },
     'No se ha podido abrir el disco. Vuelve a probar.');
-  if (ok) playSongs(tracks);
+  if (ok) playSongs(tracks, albumSource(artist, album));
 }
 
 /* ---------- Navegación ---------- */
@@ -208,7 +227,7 @@ const empty = (title, text) => el('div.empty', {}, el('h2', {}, title), el('p', 
 function artistCard(artist) {
   return card({
     id: artist.id,
-    className: '.artist',
+    className: `.artist${isPlaying(`artist:${artist.id}`) ? '.playing' : ''}`,
     cover: picture(artist.image),
     title: artist.name,
     about: artist.ready ? countReleases(artist) : 'Buscando su discografía…',
@@ -227,7 +246,7 @@ function albumCard(artist, album, withArtist) {
     : { icon: '+', label: `Añadir ${album.title}`, onclick: () => setAlbum(artist, album, true) };
   return card({
     id: album.id,
-    className: album.on ? '' : '.off',
+    className: `${album.on ? '' : '.off'}${isPlaying(albumSource(artist, album).id) ? '.playing' : ''}`,
     cover: picture(album.image),
     title: album.title,
     about: [...about, !album.on && 'quitado'].filter(Boolean).join(' · '),
@@ -248,13 +267,13 @@ function mosaic(songs) {
 function listCard(list) {
   return card({
     id: list.id,
-    className: `.list.${list.kind}`,
+    className: `.list.${list.kind}${isPlaying(list.id) ? '.playing' : ''}`,
     cover: mosaic(list.songs),
     title: list.title,
     about: list.artists.slice(0, 4).join(', '),
     onOpen: () => open({ name: 'list', list }), // no cambia mientras está abierta
     actions: [
-      { icon: '▶', label: `Reproducir ${list.title}`, onclick: () => playSongs(list.songs) }
+      { icon: '▶', label: `Reproducir ${list.title}`, onclick: () => playSongs(list.songs, list) }
     ]
   });
 }
@@ -272,10 +291,10 @@ function detail({ className = '', cover, title, about, buttons }) {
 const backButton = () => el('button.back', { onclick: back, data: { key: 'back' } }, '← Volver');
 
 // Al pulsar una canción suenan también las siguientes.
-function songRows(songs, withAlbum) {
+function songRows(songs, withAlbum, from) {
   return el('ol.songs', {}, ...songs.map((song, i) =>
     el('li', {},
-      el('button', { onclick: () => playSongs(songs.slice(i)), data: { key: `song ${i}` } },
+      el('button', { onclick: () => playSongs(songs.slice(i), from), data: { key: `song ${i}` } },
         el('span.number', {}, String(i + 1)),
         withAlbum && picture(song.image),
         el('span.name', {}, el('strong', {}, song.title), withAlbum && el('small', {}, song.artist)),
@@ -286,6 +305,7 @@ function songRows(songs, withAlbum) {
 /* ---------- Burbujas ---------- */
 
 let bubbleMap = null; // se crea la primera vez
+let cascade = null;   // también
 
 function toggleBubbles() {
   bubbles = !bubbles;
@@ -323,16 +343,32 @@ const SCREENS = {
       bubbleMap ??= createBubbleMap({
         el,
         plural,
-        onPlay: (list) => playSongs(shuffled(list.songs)),
+        onPlay: shuffle,
         onOpen: (list) => open({ name: 'list', list })
       });
-      bubbleMap.update(playlists);
+      bubbleMap.update(playlists, data.source?.id ?? '');
       return [listsBar(playlists), bubbleMap.root];
     }
     return [listsBar(playlists), ...SECTIONS.map(([kind, title]) => {
       const lists = playlists.filter((list) => list.kind === kind);
       return lists.length ? section(title, grid(lists.map(listCard))) : null;
     })];
+  },
+
+  genres() {
+    const { roots, unknown } = data.genres;
+    if (!roots.some(({ total }) => total)) {
+      return [data.progress.working
+        ? empty('Estamos conociendo tu música', 'Los estilos irán apareciendo aquí a medida que k0ver analiza tus discos.')
+        : empty('Aún no hay estilos', 'Añade más artistas o discos.')];
+    }
+    cascade ??= createCascade({ el, plural, onPlay: shuffle, onOpen: openGenre });
+    cascade.update(roots, data.source?.id ?? '');
+    return [el('p.note.cascade-note', {},
+      'Pulsa un estilo y mira cómo cae en sus subestilos. El ancho de cada caudal es su número de canciones, ' +
+      'y cada nivel tiene su escala.',
+      unknown > 0 && ` ${plural(unknown, 'canción no aparece: no se sabe su estilo', 'canciones no aparecen: no se sabe su estilo')}.`),
+    cascade.root];
   },
 
   artists() {
@@ -402,7 +438,7 @@ const SCREENS = {
     }
     const { tracks, failed } = current;
     let songs = el('p.note', {}, 'Cargando…');
-    if (tracks) songs = songRows(tracks, false);
+    if (tracks) songs = songRows(tracks, false, albumSource(artist, album));
     else if (failed) songs = el('p.note', {}, 'No se ha podido cargar. Vuelve a abrirlo para probar otra vez.');
     return [
       backButton(),
@@ -431,11 +467,11 @@ const SCREENS = {
         title: list.title,
         about: `${plural(list.songs.length, 'canción', 'canciones')} · ${minutes} min · ${list.artists.join(', ')}`,
         buttons: [
-          ['▶ Reproducir', () => playSongs(list.songs), '.primary'],
-          ['Mezclar', () => playSongs(shuffled(list.songs))]
+          ['▶ Reproducir', () => playSongs(list.songs, list), '.primary'],
+          ['Aleatorio', () => shuffle(list)]
         ]
       }),
-      songRows(list.songs, true)
+      songRows(list.songs, true, list)
     ];
   },
 
@@ -755,11 +791,12 @@ function renderProgress() {
   $('progress').querySelector('i').style.width = `${(done / total) * 100}%`;
 }
 
-// Si las burbujas ya están puestas no se quitan: se podrían estar arrastrando.
+// Si las burbujas o la cascada ya están puestas no se quitan: se podrían estar usando.
 function paint(nodes) {
   const content = $('content');
   const bar = content.firstElementChild;
-  if (bubbleMap && nodes.at(-1) === bubbleMap.root && content.lastElementChild === bubbleMap.root) {
+  const fixed = [bubbleMap?.root, cascade?.root].includes(nodes.at(-1));
+  if (fixed && content.lastElementChild === nodes.at(-1)) {
     bar.replaceWith(nodes[0]);
   } else {
     content.replaceChildren(...nodes);
@@ -801,8 +838,9 @@ function render() {
       { ...picker, chosen: [...picker.chosen.keys()] }]
     : route.name === 'list' ? route.list.id
       : route.name === 'lists' ? [data.playlists, data.progress.working, bubbles]
-        : [data.artists, filter, tracks, failed];
-  const next = JSON.stringify([route.name, state]);
+        : route.name === 'genres' ? [data.genres, data.progress.working]
+          : [data.artists, filter, tracks, failed];
+  const next = JSON.stringify([route.name, state, route.name !== 'add' && data.source?.id]);
   if (next === shown) return;
   shown = next;
   const scroll = scroller.scrollTop;
@@ -854,4 +892,16 @@ const load = async () => {
   }
 };
 window.k0verArtists.onChange(load);
-load();
+window.k0verArtists.onSource((source) => {
+  if (!data) return; // la primera carga ya lo trae
+  data.source = source;
+  render();
+});
+
+// Se ha pulsado la lista que suena, en la barra de reproducción.
+const showWanted = () => run(async () => {
+  const wanted = await call('takeWanted');
+  if (wanted && data) await showSource(wanted);
+}, 'No se ha podido abrir la lista. Vuelve a probar.');
+window.k0verArtists.onWanted(showWanted);
+load().then(showWanted);

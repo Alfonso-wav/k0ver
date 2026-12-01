@@ -47,6 +47,12 @@ header button { -webkit-app-region: no-drag; }
 #tabs button:hover { color: var(--m-text); }
 #tabs button[aria-current="true"] { box-shadow: inset 0 -3px var(--m-yellow); color: var(--m-yellow); }
 #add { margin-left: auto; }
+@media (max-width: 1060px) {
+  header { gap: 2px; }
+  #tabs { margin-left: 4px; }
+  #tabs button { padding: 0 9px; }
+  #add { padding: 10px 12px; }
+}
 .primary, .buttons button {
   padding: 10px 20px;
   background: var(--m-hover);
@@ -284,6 +290,97 @@ main { container-type: size; }
 }
 .tip strong { font-size: 15px; }
 .tip em { color: var(--m-yellow); font-size: 12px; font-style: normal; }
+
+.bubble.playing { box-shadow: 0 0 0 3px var(--m-black), 0 0 0 6px var(--m-yellow), 0 0 34px 8px #ffd60a99; }
+
+/* ---------- Lo que suena ---------- */
+.card.playing .open strong { color: var(--m-yellow); }
+.card.playing .open strong::before { content: "▶ "; font-family: "Segoe UI Symbol", var(--m-font); }
+.card.playing .open > :is(img, .mosaic) { box-shadow: inset 0 0 0 4px var(--m-yellow); }
+.card.playing::after {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  padding: 3px 9px;
+  background: var(--m-yellow);
+  color: var(--m-black);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+  content: "Suena";
+}
+
+/* ---------- Cascada de estilos ---------- */
+.cascade-note { max-width: 90ch; margin-bottom: 12px; font-size: 13px; }
+.cascade { overflow: auto hidden; scrollbar-color: var(--m-line) transparent; }
+.cascade-stage {
+  position: relative;
+  background: radial-gradient(ellipse 60% 300px at 50% 150px, #24104a 0%, transparent 100%);
+}
+.cascade canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.cascade .spheres { height: 290px; } /* HERO, en cascade.js */
+.cell { position: absolute; }
+.cell.enter { animation: land 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+@keyframes land {
+  from { opacity: 0; transform: translateY(-16px); }
+}
+.cell .main {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 1px 6px;
+  font-size: 12.5px;
+  line-height: 1.12;
+  text-align: center;
+  text-shadow: 0 0 6px #000, 0 0 3px #000, 0 1px 2px #000;
+  overflow-wrap: break-word;
+}
+.cell .main:disabled { cursor: default; }
+.cell .main small { color: var(--m-text); font-size: 12px; opacity: 0.85; }
+.cell .main em { color: var(--m-dim); font-size: 10.5px; font-style: normal; }
+.plate .main { align-content: start; }
+.plate.more .main strong::after { color: var(--tint); content: " ▾"; }
+.plate.open .main strong::after { content: " ▴"; }
+.plate:hover .main strong, .plate.open .main strong { color: var(--m-yellow); }
+.plate .main:focus-visible { outline-offset: -1px; }
+.cell.orb .main { border-radius: 50%; }
+.cell.orb .main > * { white-space: nowrap; overflow-wrap: normal; }
+/* Si no cabe dentro, el nombre va encima. */
+.cell.orb:not(.inside) .main { padding: 0; }
+.cell.orb:not(.inside) .main > strong { position: absolute; top: -28px; font-size: 17px; }
+.cell.orb.inside .main strong { font-size: 25px; }
+.cell.orb.inside .main small { color: var(--m-yellow); font-size: 18px; font-weight: 700; opacity: 1; }
+.cell.playing .main strong { color: var(--m-yellow); }
+.plate.playing .main { box-shadow: inset 0 0 0 2px var(--m-yellow); background: #ffd60a1f; }
+.orb.playing .main { box-shadow: 0 0 0 5px var(--m-yellow), 0 0 34px 8px #ffd60a99; }
+.cell.busy { cursor: progress; }
+.cell.busy .main { animation: pulse 0.6s infinite alternate; }
+@keyframes pulse { to { opacity: 0.45; } }
+
+.cell .play {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  background: var(--m-yellow);
+  color: var(--m-black);
+  font: 700 12px/1 "Segoe UI Symbol", var(--m-font);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.12s;
+}
+.cell.orb .play { bottom: -10px; width: 42px; height: 34px; font-size: 15px; }
+.cell:is(:hover, :focus-within) .play { opacity: 1; }
+.cell .play:hover { background: var(--m-yellow-hot); }
+.cell .play:focus-visible { outline: 2px solid var(--m-text); }
+@media (hover: none) { .cell .play { opacity: 1; } }
+.cascade .tip { z-index: 2; max-width: 340px; }
+@media (prefers-reduced-motion: reduce) { .cell.busy .main { animation: none; } }
 
 /* ---------- Elegir artistas ---------- */
 .picks { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }

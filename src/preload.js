@@ -1,6 +1,6 @@
 // Añade a YouTube Music el logotipo y el botón del visualizador.
 // Se ejecuta en un mundo aislado: la página no recibe ninguna API de k0ver.
-const { ipcRenderer } = require('electron');
+const { ipcRenderer, webFrame } = require('electron');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Un calderón y el nombre. El mismo logotipo está en src/artists/index.html.
@@ -75,6 +75,31 @@ function ensureButtons() {
   }
 }
 
+// En la barra de reproducción, junto a la canción: la lista que está sonando. Se ve
+// también con la biblioteca y el visualizador abiertos. Al pulsarla, se abre.
+let source = '';
+
+function showSource() {
+  let button = document.getElementById('k0ver-source');
+  const place = document.querySelector('ytmusic-player-bar .middle-controls .content-info-wrapper');
+  if (!source || !place) {
+    button?.remove();
+    return;
+  }
+  if (!button) {
+    const bars = document.createElement('i');
+    const label = document.createElement('span');
+    button = createButton({ id: 'k0ver-source', title: '', content: bars, action: () => ipcRenderer.send('home:source') });
+    button.append(label);
+  }
+  if (button.lastChild.textContent !== source) {
+    button.lastChild.textContent = source;
+    button.title = `Lista: ${source}. Pulsa para verla`;
+    button.setAttribute('aria-label', `Suena la lista ${source}. Abrirla en la biblioteca`);
+  }
+  if (button.parentNode !== place) place.append(button);
+}
+
 // Avisa de si YTM tiene la barra de reproducción, para no taparla en la biblioteca.
 function watchPlayer() {
   let homeOpen = false;
@@ -87,12 +112,16 @@ function watchPlayer() {
     homeOpen = open;
     document.documentElement.classList.toggle('k0ver-covered', open); // host.css
   });
+  ipcRenderer.on('home:source', (e, title) => {
+    source = title;
+    showSource();
+  });
   ipcRenderer.send('home:hello');
 
   // Los menús y la página "Reproduciendo" se abrirían debajo del landing: se cierra.
   document.addEventListener('click', (e) => {
     if (!homeOpen || !(e.target instanceof Element)) return;
-    if (!e.target.closest('ytmusic-player-bar')) return;
+    if (!e.target.closest('ytmusic-player-bar') || e.target.closest('#k0ver-source')) return;
     const menu = e.target.closest('ytmusic-menu-renderer, .expand-button, .toggle-player-page-button');
     if (!menu && e.target.closest('button, tp-yt-paper-slider, tp-yt-paper-icon-button')) return;
     ipcRenderer.send('home:close');
@@ -118,22 +147,45 @@ const PLAYBACK_INTERVAL = 250; // los eventos del vídeo pueden faltar
 let watching = false;
 let playbackTimer = null;
 
-function sendPlayback() {
+// Para pasar de una canción a otra sin pausa, YTM puede poner la siguiente en el mismo
+// vídeo, detrás de la anterior. Entonces el tiempo y la duración del vídeo no son los de
+// la canción: solo los sabe su reproductor, que no se ve desde este mundo aislado.
+const READ_PLAYER = `(() => {
+  const player = document.querySelector('#movie_player');
+  return [player.getCurrentTime(), player.getDuration(), Date.now()];
+})()`;
+
+async function readPlayer(video) {
+  try {
+    let values;
+    if (webFrame) values = await webFrame.executeJavaScript(READ_PLAYER);
+    else { // en Android (Firefox)
+      const player = document.querySelector('#movie_player').wrappedJSObject;
+      values = [player.getCurrentTime(), player.getDuration(), Date.now()];
+    }
+    if (values.every(Number.isFinite) && values[1] > 0) return values;
+  } catch {} // si YouTube cambia su reproductor
+  return [video.currentTime, video.duration, Date.now()];
+}
+
+async function sendPlayback() {
   if (!watching) return;
   const video = document.querySelector('video.html5-main-video') ?? document.querySelector('video');
+  const [position, duration, at] = video ? await readPlayer(video) : [];
+  if (!watching) return;
   const info = navigator.mediaSession.metadata;
   const ad = document.querySelector('.ad-showing');
-  const ready = video && info?.title && !ad && Number.isFinite(video.duration);
+  const ready = info?.title && !ad && Number.isFinite(duration);
   ipcRenderer.send('visualizer:playback', ready ? {
     title: info.title,
     artist: info.artist,
     album: info.album,
-    duration: video.duration,
-    position: video.currentTime,
+    duration,
+    position,
     rate: video.playbackRate,
     // Si se queda cargando, el tiempo no avanza.
     playing: !video.paused && !video.seeking && video.readyState > 2,
-    at: Date.now()
+    at
   } : null);
 }
 
@@ -177,7 +229,7 @@ if (location.hostname === 'music.youtube.com') {
     document.addEventListener(type, showPlaying, true);
   }
   window.addEventListener('DOMContentLoaded', () => {
-    const checks = [ensureButtons, watchPlayer()];
+    const checks = [ensureButtons, watchPlayer(), showSource];
     const check = () => checks.forEach((run) => run());
     check();
     // YTM reconstruye partes de la página a veces; comprobarlo cada segundo apenas cuesta.

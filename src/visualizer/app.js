@@ -7,6 +7,7 @@ import {
 import { Evolution } from './evolution.js';
 import { Subtitles, SUBTITLE_DEFAULTS, LANGUAGES } from './subtitles.js';
 import { Spectrogram } from './spectrogram.js';
+import { PALETTES, PALETTE_IDS, getPalette, paint, rampOf } from './palettes.js';
 import { MilkdropRenderer, MILKDROP_DEFAULTS, MILKDROP_EVOLVE } from './milkdrop.js';
 
 const STORE_KEY = 'k0ver-visualizer-v1';
@@ -18,6 +19,8 @@ const $ = (id) => document.getElementById(id);
 
 const defaults = () => ({
   scene: 'neuro',
+  speed: 1,    // de todos los efectos, además de la de cada uno
+  palette: '', // vacía: los colores de cada efecto
   audio: {
     sync: false, sensitivity: 1, smoothing: 0.35, autoGain: true,
     triggers: Object.fromEntries(Object.keys(TRIGGERS).map((key) => [key, true]))
@@ -51,6 +54,7 @@ function loadState() {
     merge(loaded, saved);
     loaded.closedFolders = { ...saved?.closedFolders };
   } catch {}
+  if (!getPalette(loaded.palette)) loaded.palette = '';
   if (loaded.scene !== MILKDROP && !SCENES[loaded.scene]) loaded.scene = 'neuro';
   return loaded;
 }
@@ -147,7 +151,8 @@ let stageFilter = '';
 // El color de la evolución se suma al elegido, sin cambiar los ajustes.
 function applyImage() {
   const { brightness, contrast } = state.image;
-  const hue = state.image.hue + Math.round(evolution.color.hue);
+  // Con una paleta, la evolución no cambia el tono: dejaría de ser esa paleta.
+  const hue = state.image.hue + (state.palette ? 0 : Math.round(evolution.color.hue));
   const saturation = Number((state.image.saturation * evolution.color.saturation).toFixed(2));
   const neutral = hue === 0 && saturation === 1 && brightness === 1 && contrast === 1;
   const filter = neutral
@@ -157,6 +162,136 @@ function applyImage() {
   stageFilter = filter;
   $('stage').style.filter = filter;
 }
+
+/* ---------- Paletas ---------- */
+
+const painted = {}; // id del efecto -> sus ajustes con los colores de la paleta
+
+// Los ajustes con los que se dibuja un efecto. Los guardados no se tocan. Lo demás se
+// lee siempre de ellos, así que sus cambios se ven al momento.
+function settingsFor(id) {
+  const settings = state.scenes[id];
+  const palette = getPalette(state.palette);
+  if (!palette) return settings;
+  if (painted[id]?.palette !== palette || painted[id].settings !== settings) {
+    painted[id] = { palette, settings, view: Object.assign(Object.create(settings), paint(SCENES[id], settings, palette)) };
+  }
+  return painted[id].view;
+}
+
+function gradient({ back, colors }) {
+  const list = [...colors, back];
+  const size = 100 / list.length;
+  return `linear-gradient(105deg, ${list.map((color, i) =>
+    `${color} ${i * size}% ${(i + 1) * size}%`).join(', ')})`;
+}
+
+function applyPalette() {
+  const palette = getPalette(state.palette);
+  if (palette) {
+    const parts = document.querySelectorAll('#palette-filter feComponentTransfer > *');
+    rampOf(palette).forEach((values, i) => parts[i].setAttribute('tableValues', values));
+  }
+  $('milkdrop').style.filter = palette ? 'url(#palette-filter)' : '';
+  $('btn-palettes').querySelector('span').textContent = palette?.name ?? 'Paletas';
+  const swatch = $('btn-palettes').querySelector('i');
+  if (palette) swatch.style.background = gradient(palette);
+  else swatch.removeAttribute('style');
+  for (const button of $('palettes').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.palette === state.palette));
+  }
+  applyImage();
+}
+
+function setPalette(id) {
+  state.palette = id;
+  applyPalette();
+  buildPanel(); // los colores del panel son los que se ven
+  save();
+}
+
+function nextPalette() {
+  const ids = ['', ...PALETTE_IDS];
+  setPalette(ids[(ids.indexOf(state.palette) + 1) % ids.length]);
+}
+
+// Si se cambia un color con una paleta puesta, sus colores pasan a ser los del efecto.
+function keepPalette() {
+  if (!state.palette) return;
+  const { fixed, colors } = settingsFor(state.scene);
+  Object.assign(state.scenes[state.scene].fixed, fixed);
+  Object.assign(state.scenes[state.scene].colors, colors);
+  delete painted[state.scene]; // el panel ha cambiado esa copia
+  state.palette = '';
+  applyPalette();
+}
+
+function buildPalettes() {
+  const create = (id, name, background) => {
+    const button = document.createElement('button');
+    const swatch = document.createElement('i');
+    button.dataset.palette = id;
+    swatch.style.background = background;
+    button.append(swatch, name);
+    button.onclick = () => setPalette(id);
+    return button;
+  };
+  const addGroup = (title, buttons) => {
+    const group = document.createElement('div');
+    group.append(...buttons);
+    if (title) {
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+      $('palettes').append(heading);
+    }
+    $('palettes').append(group);
+  };
+  addGroup('', [create('', 'Original', 'repeating-linear-gradient(135deg, #34245a 0 6px, #191228 6px 12px)')]);
+  for (const [title, group] of Object.entries(PALETTES)) {
+    addGroup(title, Object.keys(group).map((id) => {
+      const palette = getPalette(id);
+      return create(id, palette.name, gradient(palette));
+    }));
+  }
+}
+
+function showPalettes(visible) {
+  $('palettes').hidden = !visible;
+  $('btn-palettes').setAttribute('aria-expanded', String(visible));
+}
+
+/* ---------- Velocidad y sensibilidad ---------- */
+
+// MilkDrop tiene su propia sensibilidad: su "Reacción al audio".
+const SLIDERS = {
+  speed: () => [state, 'speed'],
+  sensitivity: () => (isMilkdrop() ? [state.milkdrop, 'reaction'] : [state.audio, 'sensitivity'])
+};
+
+// Se llama también cuando cambian desde el panel.
+function updateSliders() {
+  for (const [id, target] of Object.entries(SLIDERS)) {
+    const [object, key] = target();
+    const input = $(id);
+    input.value = object[key];
+    input.style.setProperty('--fill', object[key] / input.max);
+    input.nextElementSibling.textContent =
+      `×${object[key].toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}
+
+for (const [id, target] of Object.entries(SLIDERS)) {
+  const set = (value) => {
+    const [object, key] = target();
+    object[key] = value;
+    updateSliders();
+    save();
+  };
+  $(id).oninput = () => set(Number($(id).value));
+  $(id).ondblclick = () => set(1);
+}
+
+/* ---------- MilkDrop ---------- */
 
 function setPreset(name, blend = state.milkdrop.blend) {
   presetClock = 0;
@@ -189,7 +324,7 @@ async function showScene() {
       setPreset(state.milkdrop.preset, 0);
     } else {
       const [width, height] = renderSize();
-      await paper.show(id, state.scenes[id], width * height);
+      await paper.show(id, settingsFor(id), width * height);
       if (state.scene !== id) return;
     }
   } catch (err) {
@@ -212,7 +347,7 @@ function updateEvolution(dt) {
   evolution.use(id, milk
     ? Object.keys(MILKDROP_EVOLVE)
     : Object.values(modulationTargets(SCENES[id])));
-  evolution.update(dt, audio.music, state.evolution);
+  evolution.update(dt * state.speed, audio.music, state.evolution);
   milkdrop.offsets = milk ? evolution.offsets : {};
   applyImage();
 }
@@ -248,6 +383,11 @@ function randomize() {
       const options = Object.values(spec.options);
       settings.params[key] = options[Math.floor(Math.random() * options.length)];
     }
+  }
+  if (state.palette) { // con una paleta solo cambian las formas
+    buildPanel();
+    save();
+    return;
   }
   const hue = Math.random() * 360;
   const spread = between(25, 75);
@@ -305,7 +445,7 @@ function buildMilkdropPanel() {
   presets.add(settings, 'blend', 0, 10, 0.1).name('Transición (s)');
 
   const motion = addFolder('Movimiento');
-  motion.add(settings, 'reaction', 0, 3, 0.05).name('Reacción al audio');
+  motion.add(settings, 'reaction', 0, 3, 0.05).name('Reacción al audio').listen();
   motion.add(settings, 'zoom', 0.9, 1.1, 0.002).name('Zoom');
   motion.add(settings, 'rotation', -0.1, 0.1, 0.002).name('Giro');
   motion.add(settings, 'warp', 0, 4, 0.05).name('Deformación');
@@ -324,13 +464,17 @@ function buildShaderPanel() {
   shape.add(settings, 'speed', 0, 3, 0.05).name('Velocidad');
 
   const colors = addFolder('Colores');
-  for (const [key, [label]] of Object.entries(scene.fixed ?? {})) {
-    colors.addColor(settings.fixed, key).name(label);
-  }
+  const shown = settingsFor(state.scene); // los de la paleta, si hay una
+  const addColor = (group, key, label) =>
+    colors.addColor(shown[group], key).name(label).onChange((color) => {
+      keepPalette();
+      settings[group][key] = color; // shown puede ser la copia con la paleta
+    });
+  for (const [key, [label]] of Object.entries(scene.fixed ?? {})) addColor('fixed', key, label);
   if (scene.colors) {
     colors.add(settings, 'colorsCount', 1, 5, 1).name('Número de colores');
     Object.keys(settings.colors).forEach((key, i) => {
-      colors.addColor(settings.colors, key).name(`Color ${i + 1}`);
+      addColor('colors', key, `Color ${i + 1}`);
     });
   }
 
@@ -358,6 +502,7 @@ function buildPanel() {
   const choices = { 'MilkDrop (cientos de presets)': MILKDROP };
   for (const [id, scene] of Object.entries(SCENES)) choices[scene.name] = id;
   gui.add(state, 'scene', choices).name('Efecto').onChange(showScene);
+  gui.add(state, 'speed', 0, 3, 0.05).name('Velocidad general').listen();
 
   if (!isMilkdrop()) buildShaderPanel();
   else if (milkdrop.viz) buildMilkdropPanel();
@@ -384,7 +529,7 @@ function buildPanel() {
   const sound = addFolder('Audio');
   sound.add(state.audio, 'autoGain').name('Ganancia automática');
   if (!isMilkdrop()) { // MilkDrop se ajusta con su "Reacción al audio"
-    sound.add(state.audio, 'sensitivity', 0, 3, 0.05).name('Sensibilidad');
+    sound.add(state.audio, 'sensitivity', 0, 3, 0.05).name('Sensibilidad').listen();
     sound.add(state.audio, 'smoothing', 0, 1, 0.01).name('Suavizado');
   }
 
@@ -400,8 +545,12 @@ function buildPanel() {
   performanceFolder.add(state.performance, 'fps', { 30: 30, 60: 60, 'Sin límite': 0 })
     .name('FPS máximos');
 
-  gui.add({ reset }, 'reset').name('Restablecer efecto, evolución, audio e imagen');
-  gui.onChange(save);
+  gui.add({ reset }, 'reset').name('Restablecer efecto, paleta, evolución, audio e imagen');
+  gui.onChange(() => {
+    updateSliders();
+    save();
+  });
+  updateSliders();
   $('panel').scrollTop = scroll;
 }
 
@@ -414,6 +563,9 @@ function reset() {
   } else {
     state.scenes[state.scene] = fresh.scenes[state.scene];
   }
+  state.speed = fresh.speed;
+  state.palette = fresh.palette;
+  applyPalette();
   Object.assign(state.image, fresh.image);
   Object.assign(state.audio, fresh.audio);
   Object.assign(state.evolution, fresh.evolution);
@@ -592,17 +744,20 @@ $('btn-analysis').onclick = toggleAnalysis;
 $('btn-subtitles').onclick = () => setSubtitles(!state.subtitles.enabled);
 $('btn-translate').onclick = () => setTranslation(!isTranslating());
 $('btn-random').onclick = randomize;
+$('btn-palettes').onclick = () => showPalettes($('palettes').hidden);
 
 onSpace(window, () => window.k0ver.togglePlay());
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
   // Está escribiendo o eligiendo en el panel. Las casillas no usan letras.
-  if (e.target.closest?.('input:not([type="checkbox"]), select')) return;
+  if (e.target.closest?.('input:not([type="checkbox"], [type="range"]), select')) return;
   const key = e.key.toLowerCase();
-  if (key === 'escape') window.k0ver.escape();
+  if (key === 'escape' && !fullScreen && !$('palettes').hidden) showPalettes(false);
+  else if (key === 'escape') window.k0ver.escape();
   else if (key === 'f') window.k0ver.toggleFullScreen();
   else if (key === 'h' && !fullScreen) togglePanel();
   else if (key === 'n') randomize();
+  else if (key === 'c') nextPalette();
   else if (key === 'l') setSubtitles(!state.subtitles.enabled);
   else if (key === 't') setTranslation(!isTranslating());
   else if (key === 'd') toggleAnalysis();
@@ -634,7 +789,7 @@ function frame(now) {
   updateEvolution(dt);
   subtitles.update();
   if (!isMilkdrop()) {
-    paper.render(dt, state.scenes[paper.sceneId], levels, evolution.offsets);
+    if (paper.sceneId) paper.render(dt * state.speed, settingsFor(paper.sceneId), levels, evolution.offsets);
     return;
   }
   if (!milkdrop.viz) return;
@@ -642,10 +797,11 @@ function frame(now) {
   // Con la evolución, el cambio automático sigue también las secciones de la canción.
   const newSection = state.evolution.enabled && audio.music?.section;
   if (state.milkdrop.auto && (newSection || presetClock >= state.milkdrop.seconds)) randomPreset();
-  milkdrop.render();
+  milkdrop.render(dt, state.speed);
 }
 
-applyImage();
+buildPalettes();
+applyPalette();
 applyAnalysis();
 applyTranslation();
 setSubtitles(state.subtitles.enabled);

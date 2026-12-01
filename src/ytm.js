@@ -215,6 +215,23 @@ async function playSongs(contents, [first, ...rest]) {
   if (result !== 'ok' && rest.length) throw new Error('No se han podido añadir las canciones a la cola');
 }
 
+// Los ids de la canción actual, o null si aún no hay. Son varios: la misma canción puede
+// tener una versión de audio y otra de vídeo, y YTM cambia de una a otra.
+async function currentIds(contents) {
+  return run(contents, () => {
+    const queue = document.querySelector('ytmusic-player-queue')?.queue?.store?.store?.getState().queue;
+    const item = queue?.items[queue.selectedItemIndex];
+    const ids = [document.querySelector('#movie_player')?.getVideoData?.().video_id];
+    const wrapper = item?.playlistPanelVideoWrapperRenderer;
+    for (const version of [item, wrapper?.primaryRenderer,
+      ...(wrapper?.counterpart ?? []).map((other) => other.counterpartRenderer)]) {
+      ids.push(version?.playlistPanelVideoRenderer?.videoId);
+    }
+    const found = ids.filter(Boolean);
+    return found.length ? found : null;
+  });
+}
+
 // Con el reproductor de la propia web, para que sus botones sigan al día.
 function togglePlayInPage() {
   const player = document.querySelector('#movie_player');
@@ -232,4 +249,4 @@ async function togglePlay(contents) {
   await run(contents, togglePlayInPage).catch((err) => console.error('Pausa:', err.message));
 }
 
-module.exports = { search, playRandom, playSongs, togglePlay, request };
+module.exports = { search, playRandom, playSongs, currentIds, togglePlay, request };
